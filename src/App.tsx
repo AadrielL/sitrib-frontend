@@ -16,7 +16,7 @@ import { Login } from './pages/Login';
 import { AgenteFlutuanteCopilot } from './components/AgenteFlutuanteCopilot';
 import { ApiService } from './services/api';
 import type { ItemFilaCobranca, UsuarioLogado } from './types/tributario';
-import { WifiOff } from 'lucide-react';
+import { WifiOff, LogOut } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [usuario, setUsuario] = useState<UsuarioLogado | null>(() => ApiService.obterUsuarioSalvo());
@@ -139,6 +139,25 @@ export const App: React.FC = () => {
                 </button>
               </aside>
             )}
+
+            {/* Barra de Status e Atalho Rápido de Sessão */}
+            <header className="bg-white border-b border-neutral-200 px-6 py-2.5 flex items-center justify-between text-xs shrink-0">
+              <div className="flex items-center gap-2 text-neutral-600">
+                <span className="font-semibold text-neutral-900 capitalize tracking-wide">{abaAtiva}</span>
+                <span>•</span>
+                <span className="text-neutral-500">
+                  Sessão ativa: <strong className="text-neutral-800">{usuario.nome}</strong> ({usuario.perfil})
+                </span>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 hover:bg-red-50 text-neutral-700 hover:text-red-700 border border-neutral-300 hover:border-red-300 rounded-md font-medium transition cursor-pointer"
+                title="Voltar à tela de Login / Trocar Perfil"
+              >
+                <LogOut className="w-3.5 h-3.5 text-red-600" />
+                <span>Voltar ao Login</span>
+              </button>
+            </header>
 
             {/* Conteúdo Centralizado da Ferramenta Selecionada */}
             <main className="flex-1 p-6 md:p-8">

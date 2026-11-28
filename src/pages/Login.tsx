@@ -271,13 +271,25 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={carregando}
-                className="w-full py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors"
-              >
-                {carregando ? 'Validando Vínculo Gov.br...' : 'Entrar com Gov.br'}
-              </button>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModo('login');
+                    setErro(null);
+                  }}
+                  className="px-3 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded hover:bg-neutral-50 transition-colors"
+                >
+                  ← Voltar ao Login
+                </button>
+                <button
+                  type="submit"
+                  disabled={carregando}
+                  className="flex-1 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors"
+                >
+                  {carregando ? 'Validando Vínculo Gov.br...' : 'Entrar com Gov.br'}
+                </button>
+              </div>
             </form>
           )}
 
@@ -365,13 +377,25 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={carregando}
-                className="w-full py-2.5 bg-neutral-700 hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors"
-              >
-                {carregando ? 'Cadastrando...' : 'Concluir Cadastro e Entrar'}
-              </button>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModo('login');
+                    setErro(null);
+                  }}
+                  className="px-3 py-2 text-xs font-semibold text-neutral-600 hover:text-neutral-900 border border-neutral-300 rounded hover:bg-neutral-50 transition-colors"
+                >
+                  ← Voltar ao Login
+                </button>
+                <button
+                  type="submit"
+                  disabled={carregando}
+                  className="flex-1 py-2.5 bg-neutral-700 hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider rounded transition-colors"
+                >
+                  {carregando ? 'Cadastrando...' : 'Concluir Cadastro'}
+                </button>
+              </div>
             </form>
           )}
 
