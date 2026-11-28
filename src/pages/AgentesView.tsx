@@ -313,6 +313,215 @@ export const AgentesView: React.FC = () => {
                   </div>
                 ) : resultado ? (
                   <div className="space-y-4">
+                    {/* Header do Parecer do Agente */}
+                    <div className="p-3 bg-neutral-100 border border-neutral-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Bot className="w-4 h-4 text-[#7f1d1d]" />
+                        <span className="text-xs font-bold text-neutral-900">
+                          {resultado.agente || agenteSelecionado.nome}
+                        </span>
+                      </div>
+                      <span className="text-[10px] px-2 py-0.5 bg-neutral-200 text-neutral-700 font-mono rounded">
+                        {resultado.ferramenta_executada || ferramentaSelecionada}
+                      </span>
+                    </div>
+
+                    {/* 1. Parecer de Verificação e Autorização LGPD / Sigilo Fiscal */}
+                    {resultado.parecer_lgpd && (
+                      <div
+                        className={`p-4 rounded-lg border space-y-2 ${
+                          resultado.autorizado !== false
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                            : 'bg-rose-50 border-rose-300 text-rose-950'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 font-bold text-xs">
+                            <Shield className="w-4 h-4 text-emerald-700" />
+                            <span>Parecer de Segurança Jurídica & LGPD:</span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              resultado.autorizado !== false
+                                ? 'bg-emerald-200 text-emerald-900'
+                                : 'bg-rose-200 text-rose-900'
+                            }`}
+                          >
+                            {resultado.autorizado !== false ? 'AUTORIZADO' : 'BLOQUEADO'}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed font-medium">
+                          {resultado.parecer_lgpd}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-200 text-[11px]">
+                          <div>
+                            Perfil Operador: <strong className="uppercase">{resultado.perfil_operador || 'Auditor'}</strong>
+                          </div>
+                          <div>
+                            Finalidade: <strong className="font-mono">{resultado.finalidade_declarada || 'AUDITORIA_FISCAL_SEFIN'}</strong>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 2. Diagnóstico de Governança e Regras LGPD Ativas */}
+                    {resultado.status_conformidade && (
+                      <div className="p-4 bg-sky-50 border border-sky-300 rounded-lg space-y-2.5 text-sky-950">
+                        <div className="flex items-center gap-2 font-bold text-xs text-sky-900">
+                          <CheckCircle2 className="w-4 h-4 text-sky-700" />
+                          <span>Status de Conformidade: {resultado.status_conformidade}</span>
+                        </div>
+                        {resultado.regras_ativas && (
+                          <div className="space-y-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-900">
+                              Salvaguardas e Regras de Governança Ativas:
+                            </span>
+                            <ul className="list-disc pl-4 text-xs space-y-1 text-sky-900">
+                              {resultado.regras_ativas.map((r: string, idx: number) => (
+                                <li key={idx}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {resultado.exemplo_mascaramento && (
+                          <div className="pt-2 border-t border-sky-200 text-[11px] font-mono bg-sky-100/60 p-2 rounded">
+                            Mascara Ativa: {JSON.stringify(resultado.exemplo_mascaramento)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 3. Mascaramento PII em Execução Direta */}
+                    {resultado.mascara_aplicada && (
+                      <div className="p-4 bg-neutral-50 border border-neutral-300 rounded-lg space-y-2">
+                        <div className="flex items-center gap-2 font-bold text-xs text-neutral-900">
+                          <Shield className="w-4 h-4 text-neutral-700" />
+                          <span>Dados Mascarados com Sucesso (Blind Inference LGPD Art. 46):</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-white p-3 border rounded">
+                          <div>CPF/CNPJ: <strong>{resultado.cpf_cnpj_tratado || '***.***.***-**'}</strong></div>
+                          <div>Nome: <strong>{resultado.nome_tratado || 'Anonimizado'}</strong></div>
+                          <div>E-mail: <strong>{resultado.email_tratado || '***@***'}</strong></div>
+                          <div>Telefone: <strong>{resultado.telefone_tratado || '****-****'}</strong></div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 4. Diagnóstico de Carteira IPTU vs ISSQN */}
+                    {resultado.analise_por_tributo && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-800">
+                          Diagnóstico da Carteira da Dívida Ativa por Tributo:
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          {resultado.analise_por_tributo.map((item: any, idx: number) => (
+                            <div key={idx} className="p-3.5 bg-neutral-50 border border-neutral-200 rounded-lg space-y-1.5">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-sm text-[#7f1d1d]">{item.tributo}</span>
+                                <span className="text-[10px] bg-neutral-200 px-2 py-0.5 rounded font-semibold">
+                                  {item.quantidade_titulos} títulos
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-neutral-600 line-clamp-2">{item.natureza_juridica}</p>
+                              <div className="pt-2 border-t border-neutral-200 text-xs flex justify-between">
+                                <span className="text-neutral-500">Valor Atualizado:</span>
+                                <strong className="font-mono text-neutral-900">
+                                  {(item.valor_atualizado_soma || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </strong>
+                              </div>
+                              <div className="text-[11px] text-neutral-500 flex justify-between">
+                                <span>Títulos Ajuizados:</span>
+                                <strong>{item.titulos_ajuizados}</strong>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 5. Topo da Fila de Prioridades Max-Heap */}
+                    {resultado.topo_fila_max_heap && (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-800">
+                            Contribuintes Priorizados na Árvore Max-Heap:
+                          </h4>
+                          <span className="text-[11px] font-semibold text-neutral-600">
+                            {resultado.total_contribuintes_no_filtro} devedores no filtro
+                          </span>
+                        </div>
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                          {resultado.topo_fila_max_heap.map((h: any, idx: number) => (
+                            <div key={idx} className="p-3 bg-neutral-50 border border-neutral-200 rounded text-xs flex items-center justify-between">
+                              <div>
+                                <span className="font-bold text-neutral-900">#{idx + 1} - Score: {h.score_recuperacao || h.score}</span>
+                                <div className="text-[11px] text-neutral-500 font-mono mt-0.5">
+                                  CPF/CNPJ: {h.cpf_cnpj || h.contribuinte_cpf} • {h.bairro || 'Palmas'}
+                                </div>
+                              </div>
+                              <strong className="text-xs font-mono text-[#7f1d1d]">
+                                {(h.valor_total || h.valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                              </strong>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 6. Diagnóstico da Armadilha 5.4 de Dupla Contagem Contábil */}
+                    {resultado.fator_dupla_contagem && (
+                      <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                          <AlertTriangle className="w-4 h-4 text-amber-700" />
+                          <span>Auditoria da Armadilha Contábil 5.4 (Dupla Contagem nas Receitas):</span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="p-2.5 bg-white border border-amber-200 rounded">
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase">Soma Ingênua (Todos os Níveis)</span>
+                            <div className="text-sm font-bold font-mono text-rose-700 mt-1">
+                              {(resultado.soma_ingenua_todos_niveis || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-white border border-amber-200 rounded">
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase">Soma Real (Raiz Contábil)</span>
+                            <div className="text-sm font-bold font-mono text-emerald-700 mt-1">
+                              {(resultado.soma_correta_apenas_raiz || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </div>
+                          </div>
+                          <div className="p-2.5 bg-white border border-amber-200 rounded">
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase">Fator de Distorção</span>
+                            <div className="text-sm font-bold font-mono text-amber-800 mt-1">
+                              {resultado.fator_dupla_contagem}
+                            </div>
+                          </div>
+                        </div>
+                        {resultado.recomendacao_auditoria && (
+                          <p className="text-xs text-amber-900 bg-amber-100/70 p-2.5 rounded leading-relaxed border border-amber-200">
+                            <strong>Orientação da SEFIN:</strong> {resultado.recomendacao_auditoria}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 7. Auditoria de Viés Geográfico e Capacidade */}
+                    {resultado.resumo_capacidade_carteira && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-800">
+                          Resumo da Auditoria de Capacidade & Fairness:
+                        </h4>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          {Object.entries(resultado.resumo_capacidade_carteira).map(([key, val]: [string, any]) => (
+                            <div key={key} className="p-2.5 bg-neutral-50 border border-neutral-200 rounded text-center">
+                              <span className="text-[10px] font-bold text-neutral-500 uppercase block truncate">
+                                {key.replace(/_/g, ' ')}
+                              </span>
+                              <span className="text-base font-bold font-mono text-neutral-900">{val}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Caso com KPIs / Resumo */}
                     {resultado.kpis_sintese && (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
