@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Building2, Shield, UserCheck, AlertCircle, Lock, User, Mail, Phone, FileText } from 'lucide-react';
 import { ApiService } from '../services/api';
 import type { UsuarioLogado } from '../types/tributario';
+import { TermosPrivacidadeModal } from '../components/TermosPrivacidadeModal';
 
 interface LoginProps {
   aoLogar: (usuario: UsuarioLogado) => void;
@@ -25,6 +26,8 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
   const [emailCadastro, setEmailCadastro] = useState('');
   const [telefoneCadastro, setTelefoneCadastro] = useState('');
   const [senhaCadastro, setSenhaCadastro] = useState('');
+  const [concordouTermos, setConcordouTermos] = useState(false);
+  const [modalTermosAberto, setModalTermosAberto] = useState(false);
 
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -69,6 +72,10 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
     e.preventDefault();
     if (!nomeCadastro || !cpfCadastro || !emailCadastro || !senhaCadastro) {
       setErro('Preencha nome, CPF, e-mail e senha.');
+      return;
+    }
+    if (!concordouTermos) {
+      setErro('É obrigatório concordar com os Termos de Uso e Política de Privacidade (LGPD) para efetuar o cadastro.');
       return;
     }
     setCarregando(true);
@@ -377,6 +384,29 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
                 </div>
               </div>
 
+              {/* Termos de Aceite LGPD */}
+              <div className="p-3 bg-neutral-50 border border-neutral-200 rounded text-xs">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={concordouTermos}
+                    onChange={(e) => setConcordouTermos(e.target.checked)}
+                    className="mt-0.5 rounded border-neutral-300 text-[#7f1d1d] focus:ring-[#7f1d1d]"
+                  />
+                  <span className="text-neutral-700 leading-snug">
+                    Declaro que li e concordo com os{' '}
+                    <button
+                      type="button"
+                      onClick={() => setModalTermosAberto(true)}
+                      className="text-[#7f1d1d] underline hover:text-[#601515] font-semibold"
+                    >
+                      Termos de Uso e Política de Privacidade LGPD
+                    </button>{' '}
+                    (Art. 7º e 8º da Lei 13.709/2018 e Sigilo Fiscal Art. 198 CTN).
+                  </span>
+                </label>
+              </div>
+
               <div className="flex items-center justify-between gap-3 pt-1">
                 <button
                   type="button"
@@ -462,7 +492,33 @@ export const Login: React.FC<LoginProps> = ({ aoLogar }) => {
             </div>
           </div>
         </div>
+
+        {/* Rodapé Informativo de Transparência e Governança LGPD */}
+        <div className="text-center text-xs text-neutral-500 space-y-1">
+          <div>
+            SEFIN Palmas • Sistema de Inteligência Tributária (SITRIB) • UFT 2026
+          </div>
+          <div className="flex items-center justify-center gap-3 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setModalTermosAberto(true)}
+              className="text-neutral-600 hover:text-neutral-900 underline underline-offset-2"
+            >
+              Termos de Uso & Privacidade LGPD
+            </button>
+            <span>•</span>
+            <span className="text-neutral-400">Sigilo Fiscal (Art. 198 CTN)</span>
+            <span>•</span>
+            <span className="text-neutral-400">Governança Ética (Sprint 5)</span>
+          </div>
+        </div>
       </div>
+
+      <TermosPrivacidadeModal
+        aberto={modalTermosAberto}
+        aoFechar={() => setModalTermosAberto(false)}
+        aoAceitar={() => setConcordouTermos(true)}
+      />
     </div>
   );
 };

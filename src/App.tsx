@@ -14,6 +14,7 @@ import { ReceitasPrefeituraView } from './pages/ReceitasPrefeituraView';
 import { SimuladorTributario } from './pages/SimuladorTributario';
 import { Login } from './pages/Login';
 import { AgenteFlutuanteCopilot } from './components/AgenteFlutuanteCopilot';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { ApiService } from './services/api';
 import type { ItemFilaCobranca, UsuarioLogado } from './types/tributario';
 import { WifiOff, LogOut } from 'lucide-react';
@@ -226,6 +227,9 @@ export const App: React.FC = () => {
           <AgenteFlutuanteCopilot abaAtiva={abaAtiva} aoMudarAba={setAbaAtiva} />
         </div>
       )}
+
+      {/* Banner Global de Consentimento de Cookies e Termos de Privacidade LGPD */}
+      <CookieConsentBanner />
     </div>
   );
 };
