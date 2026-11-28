@@ -15,9 +15,13 @@ import {
   FileText,
   ChevronDown,
   ChevronUp,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import type { AbaNavegacao } from './Navbar';
 import { ApiService } from '../services/api';
+import { iniciarCapturaVozUniversal } from '../utils/gravadorVoz';
+import type { SessaoGravacao } from '../utils/gravadorVoz';
 
 interface MensagemCopilot {
   id: string;
@@ -42,10 +46,47 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
   const [minimizado, setMinimizado] = useState<boolean>(false);
   const [inputTexto, setInputTexto] = useState<string>('');
   const [processando, setProcessando] = useState<boolean>(false);
+  const [gravandoVoz, setGravandoVoz] = useState<boolean>(false);
+  const [sessaoVoz, setSessaoVoz] = useState<SessaoGravacao | null>(null);
+  const [statusVoz, setStatusVoz] = useState<string>('');
   // ReAct recolhido por padrão para tela limpa e sem poluição
   const [reactExpandidoIds, setReactExpandidoIds] = useState<Record<string, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const handleAlternarGravacaoVoz = () => {
+    if (gravandoVoz && sessaoVoz) {
+      sessaoVoz.parar();
+      setSessaoVoz(null);
+      setGravandoVoz(false);
+      setStatusVoz('');
+      return;
+    }
+
+    const sessao = iniciarCapturaVozUniversal({
+      aoIniciar: () => {
+        setGravandoVoz(true);
+        setStatusVoz('Ouvindo áudio... Fale agora.');
+      },
+      aoProgresso: (texto) => {
+        setInputTexto(texto);
+        setStatusVoz('Capturando voz...');
+      },
+      aoConcluir: (textoFinal) => {
+        setInputTexto(textoFinal);
+        setGravandoVoz(false);
+        setSessaoVoz(null);
+        setStatusVoz('');
+      },
+      aoErro: (msg) => {
+        setGravandoVoz(false);
+        setSessaoVoz(null);
+        setStatusVoz('');
+        alert(msg);
+      },
+    });
+    setSessaoVoz(sessao);
+  };
 
   const [mensagens, setMensagens] = useState<MensagemCopilot[]>([
     {
@@ -359,7 +400,7 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                     <div
                       className={`max-w-[88%] rounded-lg p-3 text-xs leading-relaxed shadow-sm ${
                         m.remetente === 'usuario'
-                          ? 'bg-neutral-900 text-white rounded-br-none'
+                          ? 'bg-[#7f1d1d] text-white rounded-br-none border border-[#991b1b]'
                           : 'bg-white text-neutral-900 border border-neutral-200 rounded-bl-none'
                       }`}
                     >
@@ -479,13 +520,13 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                         </div>
                       )}
 
-                      <div className="space-y-2 text-xs leading-relaxed text-neutral-800">
+                      <div className={`space-y-2 text-xs leading-relaxed ${m.remetente === 'usuario' ? 'text-white font-medium' : 'text-neutral-800'}`}>
                         {m.texto.split('\n\n').map((paragrafo, pIdx) => (
                           <p
                             key={pIdx}
                             dangerouslySetInnerHTML={{
                               __html: paragrafo
-                                .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-neutral-900">$1</strong>')
+                                .replace(/\*\*(.*?)\*\*/g, m.remetente === 'usuario' ? '<strong class="font-bold text-white">$1</strong>' : '<strong class="font-bold text-neutral-900">$1</strong>')
                                 .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
                                 .replace(/\n\*\s+(.*)/g, '<br/>• $1')
                                 .replace(/\n-\s+(.*)/g, '<br/>• $1')
@@ -493,7 +534,7 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                           />
                         ))}
                       </div>
-                      <div className="text-[9px] mt-1 text-right text-neutral-400">{m.hora}</div>
+                      <div className={`text-[9px] mt-1 text-right ${m.remetente === 'usuario' ? 'text-rose-200' : 'text-neutral-400'}`}>{m.hora}</div>
                     </div>
                   </div>
                 ))}
@@ -509,22 +550,28 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Caixa de Entrada para Digitar o que Deseja Fazer */}
-              <div className="p-3 bg-white border-t border-neutral-200 shrink-0">
+              {/* Caixa de Entrada para Digitar ou Falar por Áudio */}
+              <div className="p-3 bg-white border-t border-neutral-200 shrink-0 flex flex-col gap-1.5">
+                {statusVoz && (
+                  <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 bg-rose-50 px-2 py-1 rounded border border-rose-200 animate-pulse">
+                    <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                    <span>{statusVoz}</span>
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     handleEnviarMensagem();
                   }}
-                  className="flex gap-2"
+                  className="flex gap-2 items-center"
                 >
                   <div className="relative flex-1">
                     <input
                       type="text"
                       value={inputTexto}
                       onChange={(e) => setInputTexto(e.target.value)}
-                      placeholder="Ex: 'me leve para a fila de cobrança', 'abrir mapa de calor'..."
-                      className="w-full pl-3 pr-8 py-2 text-xs border border-neutral-300 rounded focus:outline-none focus:border-neutral-900"
+                      placeholder={gravandoVoz ? "Fale agora no microfone..." : "Ex: 'me leve para a fila de cobrança', 'abrir mapa de calor'..."}
+                      className="w-full pl-3 pr-8 py-2 text-xs bg-white text-neutral-900 border border-neutral-300 rounded focus:outline-none focus:border-neutral-900 placeholder:text-neutral-500 font-medium shadow-inner"
                     />
                     {inputTexto && (
                       <button
@@ -537,18 +584,32 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                     )}
                   </div>
 
+                  {/* Botão de Gravação de Áudio por Voz */}
+                  <button
+                    type="button"
+                    onClick={handleAlternarGravacaoVoz}
+                    className={`p-2 rounded flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                      gravandoVoz
+                        ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse shadow-md ring-2 ring-rose-400'
+                        : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-neutral-300'
+                    }`}
+                    title={gravandoVoz ? 'Parar gravação de voz' : 'Falar por voz (qualquer aparelho: celular ou PC)'}
+                  >
+                    {gravandoVoz ? <MicOff className="w-3.5 h-3.5 text-white" /> : <Mic className="w-3.5 h-3.5" />}
+                  </button>
+
                   <button
                     type="submit"
                     disabled={processando || !inputTexto.trim()}
-                    className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white rounded text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+                    className="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 text-white rounded text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
                   >
                     <span>Executar</span>
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-3 h-3" />
                   </button>
                 </form>
-                <div className="mt-1 flex items-center justify-between text-[10px] text-neutral-400 px-0.5">
-                  <span>Atalho: <strong>Enter</strong> para enviar</span>
-                  <span>Tela Atual: <strong className="text-neutral-700 uppercase">{abaAtiva}</strong></span>
+                <div className="mt-0.5 flex items-center justify-between text-[10px] text-neutral-400 px-0.5">
+                  <span>Atalho: <strong>Enter</strong> ou <strong>Voz</strong></span>
+                  <span>Tela: <strong className="text-neutral-700 uppercase">{abaAtiva}</strong></span>
                 </div>
               </div>
             </>

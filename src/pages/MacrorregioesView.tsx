@@ -17,10 +17,14 @@ import {
   ShieldAlert,
   FileText,
   Sparkles,
+  Mic,
+  MicOff,
 } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { MapaPalmasReal } from '../components/MapaPalmasReal';
 import { CardsImoveisAnalitico } from '../components/CardsImoveisAnalitico';
+import { iniciarCapturaVozUniversal } from '../utils/gravadorVoz';
+import type { SessaoGravacao } from '../utils/gravadorVoz';
 
 type ModoNavegacao = 'mapa_calor' | 'graficos_projecoes' | 'console_dados' | 'chat_ia';
 
@@ -90,11 +94,48 @@ export const MacrorregioesView: React.FC = () => {
   ]);
   const [inputChat, setInputChat] = useState<string>('');
   const [enviandoChat, setEnviandoChat] = useState<boolean>(false);
+  const [gravandoVoz, setGravandoVoz] = useState<boolean>(false);
+  const [sessaoVoz, setSessaoVoz] = useState<SessaoGravacao | null>(null);
+  const [statusVoz, setStatusVoz] = useState<string>('');
   // ReAct recolhido por padrão para manter a tela limpa e focar no texto da resposta
   const [reactExpandidoIds, setReactExpandidoIds] = useState<Record<string, boolean>>({});
 
   const alternarExpansaoReact = (msgId: string) => {
     setReactExpandidoIds((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
+  };
+
+  const handleAlternarGravacaoVoz = () => {
+    if (gravandoVoz && sessaoVoz) {
+      sessaoVoz.parar();
+      setSessaoVoz(null);
+      setGravandoVoz(false);
+      setStatusVoz('');
+      return;
+    }
+
+    const sessao = iniciarCapturaVozUniversal({
+      aoIniciar: () => {
+        setGravandoVoz(true);
+        setStatusVoz('Ouvindo áudio... Fale agora.');
+      },
+      aoProgresso: (texto) => {
+        setInputChat(texto);
+        setStatusVoz('Identificando fala...');
+      },
+      aoConcluir: (textoFinal) => {
+        setInputChat(textoFinal);
+        setGravandoVoz(false);
+        setSessaoVoz(null);
+        setStatusVoz('');
+      },
+      aoErro: (msg) => {
+        setGravandoVoz(false);
+        setSessaoVoz(null);
+        setStatusVoz('');
+        alert(msg);
+      },
+    });
+    setSessaoVoz(sessao);
   };
 
   const carregarDadosCompletos = async () => {
@@ -509,7 +550,7 @@ export const MacrorregioesView: React.FC = () => {
                   <div
                     className={`max-w-[85%] rounded-lg p-3 text-xs leading-relaxed shadow-sm ${
                       m.remetente === 'usuario'
-                        ? 'bg-neutral-900 text-white rounded-br-none'
+                        ? 'bg-[#7f1d1d] text-white rounded-br-none border border-[#991b1b]'
                         : 'bg-white text-neutral-900 border border-neutral-200 rounded-bl-none'
                     }`}
                   >
@@ -625,13 +666,13 @@ export const MacrorregioesView: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="space-y-2 text-xs leading-relaxed text-neutral-800">
+                    <div className={`space-y-2 text-xs leading-relaxed ${m.remetente === 'usuario' ? 'text-white font-medium' : 'text-neutral-800'}`}>
                       {m.texto.split('\n\n').map((paragrafo, pIdx) => (
                         <p
                           key={pIdx}
                           dangerouslySetInnerHTML={{
                             __html: paragrafo
-                              .replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-neutral-900">$1</strong>')
+                              .replace(/\*\*(.*?)\*\*/g, m.remetente === 'usuario' ? '<strong class="font-bold text-white">$1</strong>' : '<strong class="font-bold text-neutral-900">$1</strong>')
                               .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
                               .replace(/\n\*\s+(.*)/g, '<br/>• $1')
                               .replace(/\n-\s+(.*)/g, '<br/>• $1')
@@ -641,7 +682,7 @@ export const MacrorregioesView: React.FC = () => {
                     </div>
                     <div
                       className={`text-[9px] mt-1 text-right ${
-                        m.remetente === 'usuario' ? 'text-neutral-400' : 'text-neutral-400'
+                        m.remetente === 'usuario' ? 'text-rose-200' : 'text-neutral-400'
                       }`}
                     >
                       {m.hora}
@@ -706,26 +747,49 @@ export const MacrorregioesView: React.FC = () => {
               </button>
             </div>
 
-            {/* Input para Digitar Perguntas */}
-            <div className="p-3 bg-white border-t border-neutral-200 flex gap-2 shrink-0">
-              <input
-                type="text"
-                value={inputChat}
-                onChange={(e) => setInputChat(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleEnviarMensagem();
-                }}
-                placeholder="Pergunte sobre as receitas, bairros de Palmas, métricas ou propostas..."
-                className="flex-1 px-3 py-2 text-xs border border-neutral-300 rounded focus:outline-none focus:border-neutral-900"
-              />
-              <button
-                onClick={() => handleEnviarMensagem()}
-                disabled={enviandoChat || !inputChat.trim()}
-                className="px-4 py-2 bg-neutral-900 text-white rounded hover:bg-neutral-800 disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-              >
-                <span>Enviar</span>
-                <Send className="w-3.5 h-3.5" />
-              </button>
+            {/* Input para Digitar ou Falar Perguntas por Voz */}
+            <div className="p-3 bg-white border-t border-neutral-200 flex flex-col gap-1.5 shrink-0">
+              {statusVoz && (
+                <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded border border-rose-200 animate-pulse">
+                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                  <span>{statusVoz}</span>
+                </div>
+              )}
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  value={inputChat}
+                  onChange={(e) => setInputChat(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleEnviarMensagem();
+                  }}
+                  placeholder={gravandoVoz ? "Fale agora no microfone..." : "Pergunte sobre as receitas, bairros de Palmas, métricas ou propostas..."}
+                  className="flex-1 px-3 py-2 text-xs bg-white text-neutral-900 border border-neutral-300 rounded focus:outline-none focus:border-neutral-900 placeholder:text-neutral-500 font-medium shadow-inner"
+                />
+
+                {/* Botão de Gravação de Áudio / Voz Universal */}
+                <button
+                  type="button"
+                  onClick={handleAlternarGravacaoVoz}
+                  className={`p-2 rounded flex items-center justify-center transition-all cursor-pointer ${
+                    gravandoVoz
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse shadow-md ring-2 ring-rose-400'
+                      : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-neutral-300'
+                  }`}
+                  title={gravandoVoz ? 'Parar gravação de voz' : 'Falar por voz (compatível com qualquer aparelho: celular ou PC)'}
+                >
+                  {gravandoVoz ? <MicOff className="w-4 h-4 text-white" /> : <Mic className="w-4 h-4" />}
+                </button>
+
+                <button
+                  onClick={() => handleEnviarMensagem()}
+                  disabled={enviandoChat || !inputChat.trim()}
+                  className="px-4 py-2 bg-neutral-900 text-white rounded hover:bg-neutral-800 disabled:opacity-50 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <span>Enviar</span>
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 

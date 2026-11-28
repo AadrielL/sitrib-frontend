@@ -1370,4 +1370,41 @@ export class ApiService {
       };
     }
   }
+
+  static async transcreverAudio(blob: Blob): Promise<string> {
+    try {
+      const leitor = new FileReader();
+      const base64Promise = new Promise<string>((resolve, reject) => {
+        leitor.onloadend = () => {
+          const resultado = (leitor.result as string) || '';
+          const base64 = resultado.split(',')[1] || resultado;
+          resolve(base64);
+        };
+        leitor.onerror = reject;
+      });
+      leitor.readAsDataURL(blob);
+      const audioBase64 = await base64Promise;
+
+      const response = await fetch(
+        `${ENDPOINTS_REGISTRY.IA_PREDICAO_API}/agentes/transcrever-audio`,
+        {
+          method: 'POST',
+          headers: ApiService.obterHeaders(),
+          body: JSON.stringify({
+            audio_base64: audioBase64,
+            mime_type: blob.type || 'audio/webm',
+          }),
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        return data.texto || '';
+      }
+      return '';
+    } catch (err) {
+      console.warn('Falha na transcrição de áudio via API:', err);
+      return '';
+    }
+  }
 }
