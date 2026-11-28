@@ -12,7 +12,6 @@ export interface SessaoGravacao {
   estaGravando: () => boolean;
 }
 
-// Declaração de tipos para SpeechRecognition nativo
 declare global {
   interface Window {
     SpeechRecognition?: any;
@@ -21,21 +20,94 @@ declare global {
 }
 
 /**
- * Utilitário Universal de Transcrição por Voz:
- * Compatível com Desktop, Android, iPhone (iOS Safari), Chrome, Edge, Safari e Firefox.
- * 
- * - Camada 1: Web Speech API nativa (tempo real em pt-BR).
- * - Camada 2 (Fallback): MediaRecorder HTML5 + Transcrição Multimodal Gemini no Backend.
+ * Utilitário Universal de Transcrição por Voz (Arquitetura Híbrida Resiliente):
+ * 1. Dispara reconhecimento em tempo real (SpeechRecognition) para feedback instantâneo.
+ * 2. Paralelamente grava os dados de áudio com MediaRecorder (HTML5 universal).
+ * 3. Ao finalizar, se a transcrição em tempo real capturou o texto, utiliza-o de imediato.
+ * 4. Se a API nativa falhar ou ficar vazia, envia o áudio gravado para o backend (Gemini Multimodal).
  */
 export function iniciarCapturaVozUniversal(opcoes: OpcoesGravacaoVoz): SessaoGravacao {
   let ativo = true;
+  let textoCapturadoTempoReal = '';
   let recognitionInstance: any = null;
   let mediaRecorderInstance: MediaRecorder | null = null;
   let audioStreamInstance: MediaStream | null = null;
+  const audioChunks: BlobPart[] = [];
 
   const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  // TENTA CAMADA 1: Web Speech API (suportada em Chrome, Edge, Safari iOS 14.5+)
+  // 1. Tenta inicializar o microfone via MediaStream para garantir gravação real
+  if (navigator.mediaDevices?.getUserMedia) {
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((stream) => {
+        if (!ativo) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        audioStreamInstance = stream;
+        opcoes.aoIniciar?.();
+
+        try {
+          const mimePreferido = MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : MediaRecorder.isTypeSupported('audio/mp4')
+            ? 'audio/mp4'
+            : '';
+
+          const recorder = mimePreferido
+            ? new MediaRecorder(stream, { mimeType: mimePreferido })
+            : new MediaRecorder(stream);
+
+          mediaRecorderInstance = recorder;
+
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+              audioChunks.push(e.data);
+            }
+          };
+
+          recorder.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+
+            // Se a Web Speech já capturou a frase com sucesso, entrega direto
+            if (textoCapturadoTempoReal.trim()) {
+              opcoes.aoConcluir(textoCapturadoTempoReal.trim());
+              return;
+            }
+
+            // Fallback: se a Web Speech não capturou, envia o áudio ao Gemini
+            if (audioChunks.length > 0) {
+              opcoes.aoProgresso?.('Processando transcrição com inteligência artificial...');
+              try {
+                const blobAudio = new Blob(audioChunks, { type: recorder.mimeType || 'audio/webm' });
+                const textoTranscrito = await ApiService.transcreverAudio(blobAudio);
+                if (textoTranscrito && textoTranscrito.trim()) {
+                  opcoes.aoConcluir(textoTranscrito.trim());
+                } else {
+                  opcoes.aoErro?.('Nenhuma fala foi identificada no áudio. Fale mais próximo ao microfone.');
+                }
+              } catch (err) {
+                console.warn('Erro ao transcrever via Gemini:', err);
+                opcoes.aoErro?.('Falha ao processar o áudio gravado.');
+              }
+            } else {
+              opcoes.aoErro?.('Áudio muito curto ou vazio.');
+            }
+          };
+
+          recorder.start(250); // grava em fatias a cada 250ms
+        } catch (errRec) {
+          console.warn('MediaRecorder não pôde ser inicializado:', errRec);
+        }
+      })
+      .catch((err) => {
+        console.warn('Acesso ao microfone não concedido:', err);
+        opcoes.aoErro?.('Permissão de microfone negada. Permita o uso do microfone no seu navegador.');
+      });
+  }
+
+  // 2. Dispara SpeechRecognition em paralelo para feedback de texto enquanto fala
   if (SpeechRecognitionClass) {
     try {
       const recognition = new SpeechRecognitionClass();
@@ -43,8 +115,6 @@ export function iniciarCapturaVozUniversal(opcoes: OpcoesGravacaoVoz): SessaoGra
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
-
-      let transcricaoFinal = '';
 
       recognition.onstart = () => {
         if (ativo) opcoes.aoIniciar?.();
@@ -56,132 +126,56 @@ export function iniciarCapturaVozUniversal(opcoes: OpcoesGravacaoVoz): SessaoGra
           const resultado = evento.results[i];
           const texto = resultado[0]?.transcript || '';
           if (resultado.isFinal) {
-            transcricaoFinal += (transcricaoFinal ? ' ' : '') + texto;
+            textoCapturadoTempoReal += (textoCapturadoTempoReal ? ' ' : '') + texto;
           } else {
             textoParcial += texto;
           }
         }
-        const exibicao = transcricaoFinal || textoParcial;
+        const exibicao = textoCapturadoTempoReal || textoParcial;
         if (exibicao) {
           opcoes.aoProgresso?.(exibicao);
         }
       };
 
       recognition.onerror = (e: any) => {
-        console.warn('SpeechRecognition erro/fallback:', e?.error);
-        // Se for erro de permissão ou cancelamento
-        if (e?.error === 'not-allowed') {
-          ativo = false;
-          opcoes.aoErro?.('Permissão de microfone negada. Permita o acesso ao microfone no navegador.');
-          return;
-        }
-        // Se não conseguir, tenta fallback para MediaRecorder
-        if (ativo && !transcricaoFinal) {
-          iniciarFallbackMediaRecorder(opcoes);
-        }
+        console.warn('SpeechRecognition aviso:', e?.error);
       };
 
       recognition.onend = () => {
-        if (ativo && transcricaoFinal) {
+        // Se a fala foi finalizada naturalmente pelo silêncio
+        if (ativo && textoCapturadoTempoReal.trim()) {
           ativo = false;
-          opcoes.aoConcluir(transcricaoFinal.trim());
+          finalizarSessao();
         }
       };
 
       recognitionInstance = recognition;
       recognition.start();
-
-      return {
-        parar: () => {
-          ativo = false;
-          if (recognitionInstance) {
-            try {
-              recognitionInstance.stop();
-            } catch {}
-          }
-          if (transcricaoFinal) {
-            opcoes.aoConcluir(transcricaoFinal.trim());
-          }
-        },
-        estaGravando: () => ativo,
-      };
     } catch (err) {
-      console.warn('Erro ao inicializar Web Speech, usando fallback:', err);
+      console.warn('Web Speech API indisponível, MediaRecorder assumirá o controle:', err);
     }
   }
 
-  // CAMADA 2 (Fallback Universal): MediaRecorder HTML5 com transcrição via Gemini
-  return iniciarFallbackMediaRecorder(opcoes);
-
-  function iniciarFallbackMediaRecorder(opts: OpcoesGravacaoVoz): SessaoGravacao {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      opts.aoErro?.('Seu navegador não possui suporte a gravação de áudio.');
-      return { parar: () => {}, estaGravando: () => false };
+  function finalizarSessao() {
+    ativo = false;
+    if (recognitionInstance) {
+      try {
+        recognitionInstance.stop();
+      } catch {}
     }
-
-    navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .then((stream) => {
-        if (!ativo) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        audioStreamInstance = stream;
-        opts.aoIniciar?.();
-
-        const chunks: BlobPart[] = [];
-        const mimeTypePreferido = MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : MediaRecorder.isTypeSupported('audio/mp4')
-          ? 'audio/mp4'
-          : '';
-
-        const recorder = mimeTypePreferido
-          ? new MediaRecorder(stream, { mimeType: mimeTypePreferido })
-          : new MediaRecorder(stream);
-
-        mediaRecorderInstance = recorder;
-
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) chunks.push(e.data);
-        };
-
-        recorder.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
-          opts.aoProgresso?.('Transcrevendo áudio com inteligência artificial...');
-          try {
-            const blobAudio = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-            const texto = await ApiService.transcreverAudio(blobAudio);
-            if (texto) {
-              opts.aoConcluir(texto);
-            } else {
-              opts.aoErro?.('Não foi possível identificar a voz no áudio gravado.');
-            }
-          } catch (err) {
-            opts.aoErro?.('Falha ao processar o áudio gravado.');
-          }
-        };
-
-        recorder.start();
-      })
-      .catch((err) => {
-        console.error('Falha ao obter microfone:', err);
-        opts.aoErro?.('Não foi possível acessar o microfone. Verifique as permissões do seu aparelho.');
-      });
-
-    return {
-      parar: () => {
-        ativo = false;
-        if (mediaRecorderInstance && mediaRecorderInstance.state !== 'inactive') {
-          try {
-            mediaRecorderInstance.stop();
-          } catch {}
-        }
-        if (audioStreamInstance) {
-          audioStreamInstance.getTracks().forEach((t) => t.stop());
-        }
-      },
-      estaGravando: () => ativo,
-    };
+    if (mediaRecorderInstance && mediaRecorderInstance.state !== 'inactive') {
+      try {
+        mediaRecorderInstance.stop();
+      } catch {}
+    } else if (audioStreamInstance) {
+      audioStreamInstance.getTracks().forEach((t) => t.stop());
+    }
   }
+
+  return {
+    parar: () => {
+      finalizarSessao();
+    },
+    estaGravando: () => ativo,
+  };
 }

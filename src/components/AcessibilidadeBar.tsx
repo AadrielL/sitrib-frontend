@@ -6,12 +6,13 @@ import {
   VolumeX,
   Eye,
   Keyboard,
-  Sparkles,
   X,
   LogOut,
 } from 'lucide-react';
 import type { AbaNavegacao } from './Navbar';
 import type { UsuarioLogado } from '../types/tributario';
+import { iniciarCapturaVozUniversal } from '../utils/gravadorVoz';
+import type { SessaoGravacao } from '../utils/gravadorVoz';
 
 export type ModoVisual = 'padrao' | 'limpo' | 'contraste';
 
@@ -38,47 +39,11 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
 }) => {
   const [ouvindoVoz, setOuvindoVoz] = useState(false);
   const [mensagemVoz, setMensagemVoz] = useState<string | null>(null);
+  const [transcricaoAoVivo, setTranscricaoAoVivo] = useState<string>('');
   const [falando, setFalando] = useState(false);
   const [modalAtalhosAberto, setModalAtalhosAberto] = useState(false);
 
-  const recognitionRef = useRef<any>(null);
-
-  // Inicializa o reconhecimento de voz do navegador (Web Speech API)
-  useEffect(() => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.lang = 'pt-BR';
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        setOuvindoVoz(true);
-        setMensagemVoz('Ouvindo... Diga "Busca", "Fila", "Dashboard", "IA" ou "Ler tela"');
-      };
-
-      recognition.onresult = (event: any) => {
-        const texto = event.results[0][0].transcript.toLowerCase();
-        setMensagemVoz(`Comando reconhecido: "${texto}"`);
-        processarComandoVoz(texto);
-      };
-
-      recognition.onerror = () => {
-        setOuvindoVoz(false);
-        setMensagemVoz('Não foi possível captar o áudio. Tente novamente.');
-        setTimeout(() => setMensagemVoz(null), 3000);
-      };
-
-      recognition.onend = () => {
-        setOuvindoVoz(false);
-        setTimeout(() => setMensagemVoz(null), 4000);
-      };
-
-      recognitionRef.current = recognition;
-    }
-  }, []);
+  const sessaoVozRef = useRef<SessaoGravacao | null>(null);
 
   // Atalhos de teclado globais (Alt + 1..5, Alt + V, Alt + L, Alt + C)
   useEffect(() => {
@@ -100,7 +65,7 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
       } else if (e.key === '4') {
         e.preventDefault();
         aoMudarAba('macrorregioes');
-        falarTexto('Navegando para Macrorregiões Fiscais.');
+        falarTexto('Navegando para Macrorregiões Fiscais e Mapa.');
       } else if (e.key === '5') {
         e.preventDefault();
         aoMudarAba('simulador');
@@ -121,67 +86,183 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [abaAtiva, modoVisual]);
 
-  const processarComandoVoz = (comando: string) => {
-    if (comando.includes('dash') || comando.includes('painel') || comando.includes('geral')) {
-      aoMudarAba('painel');
-      falarTexto('Abrindo Painel Geral.');
-    } else if (comando.includes('busca') || comando.includes('dossiê') || comando.includes('cpf') || comando.includes('consultar')) {
-      aoMudarAba('dossie');
-      falarTexto('Abrindo Dossiê e Consulta Fiscal.');
-    } else if (comando.includes('fila') || comando.includes('devedor') || comando.includes('cobrança')) {
-      aoMudarAba('fila');
-      falarTexto('Abrindo Fila de Cobrança.');
-    } else if (comando.includes('multa') || comando.includes('revisão') || comando.includes('lgpd')) {
-      aoMudarAba('multas');
-      falarTexto('Abrindo Revisão de Multas.');
-    } else if (comando.includes('região') || comando.includes('macrorregião') || comando.includes('território')) {
+  const processarComandoVoz = (comandoBruto: string) => {
+    const comando = (comandoBruto || '').toLowerCase().trim();
+    setMensagemVoz(`Comando: "${comandoBruto}"`);
+
+    // 1. MACRORREGIÕES E MAPA DE PALMAS
+    if (
+      comando.includes('mapa') ||
+      comando.includes('região') ||
+      comando.includes('regiao') ||
+      comando.includes('regiões') ||
+      comando.includes('regioes') ||
+      comando.includes('macrorregi') ||
+      comando.includes('calor') ||
+      comando.includes('palmas') ||
+      comando.includes('territóri') ||
+      comando.includes('territori') ||
+      comando.includes('aureny') ||
+      comando.includes('taquaralto') ||
+      comando.includes('graciosa')
+    ) {
       aoMudarAba('macrorregioes');
-      falarTexto('Abrindo Macrorregiões Fiscais.');
-    } else if (comando.includes('capacidade') || comando.includes('negociação') || comando.includes('fairness')) {
+      falarTexto('Navegando para o Mapa Territorial e Macrorregiões Fiscais de Palmas.');
+    }
+    // 2. FILA DE COBRANÇA
+    else if (
+      comando.includes('fila') ||
+      comando.includes('devedor') ||
+      comando.includes('cobrança') ||
+      comando.includes('cobranca') ||
+      comando.includes('prioritári') ||
+      comando.includes('prioritari')
+    ) {
+      aoMudarAba('fila');
+      falarTexto('Navegando para a Fila Prioritária de Cobrança.');
+    }
+    // 3. REVISÃO DE MULTAS E ENCARGOS
+    else if (
+      comando.includes('multa') ||
+      comando.includes('revis') ||
+      comando.includes('saneamento') ||
+      comando.includes('encargo') ||
+      comando.includes('erro') ||
+      comando.includes('anomalia')
+    ) {
+      aoMudarAba('multas');
+      falarTexto('Navegando para a Revisão de Multas e Saneamento de Encargos.');
+    }
+    // 4. DOSSIÊ / CONSULTA CPF
+    else if (
+      comando.includes('dossi') ||
+      comando.includes('cpf') ||
+      comando.includes('cnpj') ||
+      comando.includes('busca') ||
+      comando.includes('consult') ||
+      comando.includes('contribuinte')
+    ) {
+      aoMudarAba('dossie');
+      falarTexto('Navegando para o Dossiê e Consulta Cadastral.');
+    }
+    // 5. PAINEL GERAL / DASHBOARD
+    else if (
+      comando.includes('painel') ||
+      comando.includes('dash') ||
+      comando.includes('geral') ||
+      comando.includes('início') ||
+      comando.includes('inicio') ||
+      comando.includes('home')
+    ) {
+      aoMudarAba('painel');
+      falarTexto('Navegando para o Painel Geral de Arrecadação.');
+    }
+    // 6. CAPACIDADE CONTRIBUTIVA E NEGOCIAÇÃO
+    else if (
+      comando.includes('capacidade') ||
+      comando.includes('negocia') ||
+      comando.includes('fairness') ||
+      comando.includes('acordo') ||
+      comando.includes('parcela')
+    ) {
       aoMudarAba('capacidade');
-      falarTexto('Abrindo Capacidade e Negociação.');
-    } else if (comando.includes('agente') || comando.includes('ia') || comando.includes('microsserviço')) {
+      falarTexto('Navegando para o painel de Capacidade Contributiva e Negociação.');
+    }
+    // 7. AGENTES FISCAIS DE IA
+    else if (
+      comando.includes('agente') ||
+      comando.includes('ia') ||
+      comando.includes('inteligência') ||
+      comando.includes('inteligencia') ||
+      comando.includes('robô') ||
+      comando.includes('robo') ||
+      comando.includes('assistente')
+    ) {
       aoMudarAba('agentes');
-      falarTexto('Abrindo Agentes Estritos de IA.');
-    } else if (comando.includes('receita') || comando.includes('transparência') || comando.includes('prefeitura')) {
+      falarTexto('Navegando para o Catálogo de Assistentes Fiscais de Inteligência Artificial.');
+    }
+    // 8. RECEITAS MUNICIPAIS E TRANSPARÊNCIA
+    else if (
+      comando.includes('receita') ||
+      comando.includes('arrecada') ||
+      comando.includes('transparência') ||
+      comando.includes('transparencia') ||
+      comando.includes('prefeitura')
+    ) {
       aoMudarAba('receitas');
-      falarTexto('Abrindo Receitas Oficiais da Prefeitura.');
-    } else if (comando.includes('simulador') || comando.includes('reajuste') || comando.includes('alíquota')) {
+      falarTexto('Navegando para a Consulta de Receitas Municipais.');
+    }
+    // 9. SIMULADOR DE REAJUSTE
+    else if (
+      comando.includes('simula') ||
+      comando.includes('reajuste') ||
+      comando.includes('alíquota') ||
+      comando.includes('aliquota') ||
+      comando.includes('tarifa')
+    ) {
       aoMudarAba('simulador');
-      falarTexto('Abrindo Simulador de Tributos.');
-    } else if (comando.includes('ler') || comando.includes('falar') || comando.includes('ajuda')) {
+      falarTexto('Navegando para o Simulador de Reajuste Tributário.');
+    }
+    // 10. ACESSIBILIDADE
+    else if (comando.includes('ler') || comando.includes('falar') || comando.includes('ajuda')) {
       lerConteudoTela();
     } else if (comando.includes('contraste')) {
       aoMudarModoVisual('contraste');
       falarTexto('Modo alto contraste ativado.');
-    } else if (comando.includes('limpo') || comando.includes('idoso') || comando.includes('simplificado')) {
+    } else if (comando.includes('limpo') || comando.includes('simplificado')) {
       aoMudarModoVisual('limpo');
       falarTexto('Modo de leitura limpa ativado.');
-    } else if (comando.includes('padrão') || comando.includes('normal')) {
+    } else if (comando.includes('padrão') || comando.includes('padrao') || comando.includes('normal')) {
       aoMudarModoVisual('padrao');
       falarTexto('Modo visual padrão restaurado.');
     } else {
-      falarTexto(`Comando "${comando}" não reconhecido. Tente falar painel, fila, dossiê ou macrorregiões.`);
+      // Se não for um comando direto de menu, tenta ir para Macrorregiões ou Painel com aviso
+      falarTexto(`Comando "${comandoBruto}" recebido. Diga mapa, fila, multas, receitas ou simulador.`);
     }
+
+    setTimeout(() => {
+      setMensagemVoz(null);
+      setTranscricaoAoVivo('');
+    }, 4000);
   };
 
   const alternarMicrofone = () => {
-    if (!recognitionRef.current) {
-      alert('Seu navegador não suporta reconhecimento de voz nativo (SpeechRecognition). Utilize Google Chrome ou Microsoft Edge.');
+    if (ouvindoVoz && sessaoVozRef.current) {
+      sessaoVozRef.current.parar();
+      sessaoVozRef.current = null;
+      setOuvindoVoz(false);
       return;
     }
 
-    if (ouvindoVoz) {
-      recognitionRef.current.stop();
-      setOuvindoVoz(false);
-      setMensagemVoz(null);
-    } else {
-      try {
-        recognitionRef.current.start();
-      } catch (err) {
+    const sessao = iniciarCapturaVozUniversal({
+      aoIniciar: () => {
+        setOuvindoVoz(true);
+        setTranscricaoAoVivo('');
+        setMensagemVoz('Ouvindo comando de voz... Fale para onde deseja navegar.');
+      },
+      aoProgresso: (texto) => {
+        setTranscricaoAoVivo(texto);
+      },
+      aoConcluir: (textoFinal) => {
         setOuvindoVoz(false);
-      }
-    }
+        sessaoVozRef.current = null;
+        if (textoFinal && textoFinal.trim()) {
+          setTranscricaoAoVivo(textoFinal);
+          processarComandoVoz(textoFinal.trim());
+        } else {
+          setMensagemVoz('Nenhum comando identificado. Tente novamente.');
+          setTimeout(() => setMensagemVoz(null), 3000);
+        }
+      },
+      aoErro: (erro) => {
+        setOuvindoVoz(false);
+        sessaoVozRef.current = null;
+        setMensagemVoz(erro);
+        setTimeout(() => setMensagemVoz(null), 4000);
+      },
+    });
+
+    sessaoVozRef.current = sessao;
   };
 
   const falarTexto = (texto: string) => {
@@ -354,16 +435,60 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
           </div>
         </div>
 
-        {/* Feedback visual de comando de voz ativo */}
-        {mensagemVoz && (
-          <div className="max-w-7xl mx-auto mt-2 p-2 bg-emerald-950/80 border border-emerald-500/40 rounded-lg text-emerald-300 text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{mensagemVoz}</span>
+        {/* Feedback visual de comando de voz ativo e transcrição em tempo real (Global em Todo o Site) */}
+        {(ouvindoVoz || mensagemVoz || transcricaoAoVivo) && (
+          <div className="max-w-7xl mx-auto mt-2 p-3 bg-gradient-to-r from-slate-900 via-neutral-900 to-slate-900 border-2 border-rose-500/60 rounded-xl text-white text-xs shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
+            <div className="flex items-center gap-3">
+              <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-rose-600/30 border border-rose-500 shrink-0">
+                <Mic className="w-4 h-4 text-rose-400 animate-pulse" />
+                {ouvindoVoz && <span className="absolute -top-1 -right-1 w-3 h-3 bg-rose-500 rounded-full animate-ping" />}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-rose-400 uppercase tracking-wider text-[11px]">
+                    {ouvindoVoz ? 'Navegação por Voz Ativa (Qualquer Aparelho)' : 'Comando Processado'}
+                  </span>
+                  <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">
+                    Alt + V
+                  </span>
+                </div>
+                <div className="mt-0.5 text-slate-200">
+                  {transcricaoAoVivo ? (
+                    <span className="text-amber-300 font-semibold text-sm">
+                      "{transcricaoAoVivo}"
+                    </span>
+                  ) : (
+                    <span>{mensagemVoz || 'Fale o destino: "Mapa de Palmas", "Fila de Cobrança", "Revisar Multas", "Receitas", "Dossiê"...'}</span>
+                  )}
+                </div>
+              </div>
             </div>
-            <button onClick={() => setMensagemVoz(null)} className="text-slate-400 hover:text-white">
-              <X className="w-3.5 h-3.5" />
-            </button>
+
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              {ouvindoVoz && (
+                <button
+                  onClick={alternarMicrofone}
+                  className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs shadow transition cursor-pointer"
+                >
+                  Concluir & Navegar
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  if (sessaoVozRef.current) {
+                    sessaoVozRef.current.parar();
+                    sessaoVozRef.current = null;
+                  }
+                  setOuvindoVoz(false);
+                  setMensagemVoz(null);
+                  setTranscricaoAoVivo('');
+                }}
+                className="text-slate-400 hover:text-white p-1 rounded"
+                title="Fechar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         )}
       </div>

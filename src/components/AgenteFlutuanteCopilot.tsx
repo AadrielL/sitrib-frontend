@@ -73,10 +73,13 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
         setStatusVoz('Capturando voz...');
       },
       aoConcluir: (textoFinal) => {
-        setInputTexto(textoFinal);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');
+        if (textoFinal && textoFinal.trim()) {
+          setInputTexto(textoFinal.trim());
+          handleEnviarMensagem(textoFinal.trim());
+        }
       },
       aoErro: (msg) => {
         setGravandoVoz(false);

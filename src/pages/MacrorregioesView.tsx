@@ -123,10 +123,13 @@ export const MacrorregioesView: React.FC = () => {
         setStatusVoz('Identificando fala...');
       },
       aoConcluir: (textoFinal) => {
-        setInputChat(textoFinal);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');
+        if (textoFinal && textoFinal.trim()) {
+          setInputChat(textoFinal.trim());
+          handleEnviarMensagem(textoFinal.trim());
+        }
       },
       aoErro: (msg) => {
         setGravandoVoz(false);
