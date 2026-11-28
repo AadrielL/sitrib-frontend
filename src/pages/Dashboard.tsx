@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MapPin, Flame } from 'lucide-react';
 import type { ItemFilaCobranca, IndicadoresDashboard } from '../types/tributario';
 import { ApiService } from '../services/api';
 
@@ -8,12 +8,14 @@ interface DashboardProps {
   aoVerFila: () => void;
   aoConsultarCpf: (cpf: string) => void;
   aoRecarregarDados?: () => void;
+  aoAbrirAba?: (aba: any) => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
   fila,
   aoVerFila,
   aoConsultarCpf,
+  aoAbrirAba,
 }) => {
   const [indicadores, setIndicadores] = useState<(IndicadoresDashboard & Record<string, any>) | null>(null);
   const [parecerIA, setParecerIA] = useState<any>(null);
@@ -102,6 +104,40 @@ export const Dashboard: React.FC<DashboardProps> = ({
             IPCA Referência: {indicadores?.indice_2026?.ipca_referencia ?? '4.62%'} a.a.
           </div>
         </div>
+      </div>
+
+      {/* Banner / Atalho Rápido para o Mapa Geoespacial de Palmas */}
+      <div className="bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900 border border-neutral-700 text-white rounded p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-start gap-3">
+          <div className="p-2.5 bg-neutral-800 rounded-lg text-amber-400 border border-neutral-700 shrink-0">
+            <MapPin className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded">
+                Geoespacial Palmas - TO
+              </span>
+              <span className="text-xs text-neutral-400 flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5 text-rose-400" /> 7 Macrorregiões Fiscais Mapeadas
+              </span>
+            </div>
+            <h3 className="text-sm font-bold text-white mt-1">
+              Mapa Territorial de Calor Tributário & Censo IBGE
+            </h3>
+            <p className="text-xs text-neutral-300 max-w-2xl mt-0.5">
+              Visualize no OpenStreetMap a concentração de débitos, perfis de vulnerabilidade socioeconômica e recomendações automáticas de justiça fiscal para cada setor de Palmas.
+            </p>
+          </div>
+        </div>
+        {aoAbrirAba && (
+          <button
+            onClick={() => aoAbrirAba('macrorregioes')}
+            className="px-4 py-2 bg-[#7f1d1d] hover:bg-[#991b1b] text-white text-xs font-bold rounded flex items-center gap-2 transition-all shrink-0 cursor-pointer shadow"
+          >
+            <span>Abrir Mapa Interativo</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Resumo da Fila Prioritária de Cobrança */}

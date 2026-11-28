@@ -216,9 +216,10 @@ export const MapaPalmasReal: React.FC<Props> = ({
       attributionControl: true,
     });
 
-    // Tiles cartográficos livres e oficiais do OpenStreetMap (ruas reais de Palmas, Lago e TOs sem restrição de API key)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Tiles cartográficos livres e oficiais do OpenStreetMap (subdomínios a,b,c para alta disponibilidade)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      subdomains: ['a', 'b', 'c'],
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(mapa);
 
@@ -228,6 +229,19 @@ export const MapaPalmasReal: React.FC<Props> = ({
     camadaPoligonosRef.current = grupoPoligonos;
     camadaCirculosRef.current = grupoCirculos;
     mapaInstanceRef.current = mapa;
+
+    // Forçar cálculo de dimensões após layout do React (evita o problema de mapa cinza)
+    const t1 = setTimeout(() => {
+      mapa.invalidateSize();
+    }, 150);
+    const t2 = setTimeout(() => {
+      mapa.invalidateSize();
+    }, 600);
+
+    const handleResize = () => {
+      mapa.invalidateSize();
+    };
+    window.addEventListener('resize', handleResize);
 
     // Renderiza cada região
     DADOS_REGIOES_PALMAS.forEach((reg) => {
@@ -285,6 +299,9 @@ export const MapaPalmasReal: React.FC<Props> = ({
     });
 
     return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('resize', handleResize);
       mapa.remove();
       mapaInstanceRef.current = null;
     };
@@ -292,6 +309,9 @@ export const MapaPalmasReal: React.FC<Props> = ({
 
   // Atualiza destaque quando regiaoSelecionadaId mudar externamente
   useEffect(() => {
+    if (mapaInstanceRef.current) {
+      mapaInstanceRef.current.invalidateSize();
+    }
     if (regiaoSelecionadaId) {
       const reg = DADOS_REGIOES_PALMAS.find((r) => r.codigo === regiaoSelecionadaId);
       if (reg) {
@@ -362,8 +382,8 @@ export const MapaPalmasReal: React.FC<Props> = ({
       </div>
 
       {/* ÁREA DO MAPA LEAFLET */}
-      <div className="flex-1 h-[480px] lg:h-[540px] relative">
-        <div ref={containerRef} className="w-full h-full" />
+      <div className="flex-1 min-h-[480px] h-[520px] relative w-full z-0">
+        <div ref={containerRef} className="w-full h-full min-h-[480px]" style={{ minHeight: '480px', width: '100%' }} />
       </div>
 
       {/* PAINEL LATERAL INFORMATIVO DA MACRORREGIÃO EM FOCO */}

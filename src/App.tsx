@@ -168,6 +168,7 @@ export const App: React.FC = () => {
                   aoVerFila={() => setAbaAtiva('fila')}
                   aoConsultarCpf={handleConsultarCpf}
                   aoRecarregarDados={carregarFila}
+                  aoAbrirAba={setAbaAtiva}
                 />
               )}
 
