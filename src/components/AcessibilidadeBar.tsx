@@ -49,7 +49,106 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
   const ultimaTranscricaoRef = useRef<string>('');
   const processandoComandoRef = useRef<boolean>(false);
 
-  // 1. VOZ NATURAL E ACOLHEDORA DO AGENTE GUIA SITRIB
+  // Inicializa e carrega a lista de vozes do navegador assim que disponíveis
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const carregarVozes = () => {
+      window.speechSynthesis.getVoices();
+    };
+    carregarVozes();
+    window.speechSynthesis.addEventListener('voiceschanged', carregarVozes);
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', carregarVozes);
+    };
+  }, []);
+
+  // 1. SELETOR DE VOZ FEMININA JOVEM, MODERNA E DINÂMICA
+  const selecionarVozFemininaJovem = (): {
+    voice: SpeechSynthesisVoice | null;
+    pitch: number;
+    rate: number;
+  } => {
+    if (!('speechSynthesis' in window)) return { voice: null, pitch: 1.12, rate: 1.08 };
+    const vozes = window.speechSynthesis.getVoices();
+    if (!vozes || vozes.length === 0) return { voice: null, pitch: 1.12, rate: 1.08 };
+
+    const vozesPt = vozes.filter((v) =>
+      v.lang.replace('_', '-').toLowerCase().startsWith('pt')
+    );
+
+    const nomesMasculinos = [
+      'felipe',
+      'yuri',
+      'daniel',
+      'antonio',
+      'antônio',
+      'male',
+      'homem',
+      'ricardo',
+      'helio',
+      'hélio',
+      'pedro',
+      'lucas',
+    ];
+    const naoEhMasculino = (v: SpeechSynthesisVoice) =>
+      !nomesMasculinos.some((m) => v.name.toLowerCase().includes(m));
+
+    // Nível 1: Vozes neurais femininas jovens consagradas (Google, Francisca Online, Thalita, Letícia, Luciana, Camila)
+    const vozNeuralJovem = vozesPt.find(
+      (v) =>
+        naoEhMasculino(v) &&
+        (v.name.toLowerCase().includes('google português') ||
+          v.name.toLowerCase().includes('google pt-br') ||
+          v.name.toLowerCase().includes('francisca') ||
+          v.name.toLowerCase().includes('thalita') ||
+          v.name.toLowerCase().includes('leticia') ||
+          v.name.toLowerCase().includes('letícia') ||
+          v.name.toLowerCase().includes('luciana') ||
+          v.name.toLowerCase().includes('camila') ||
+          v.name.toLowerCase().includes('vitoria') ||
+          v.name.toLowerCase().includes('vitória') ||
+          v.name.toLowerCase().includes('giovanna') ||
+          v.name.toLowerCase().includes('brenda') ||
+          (v.name.toLowerCase().includes('natural') &&
+            !v.name.toLowerCase().includes('maria')))
+    );
+
+    if (vozNeuralJovem) {
+      return { voice: vozNeuralJovem, pitch: 1.12, rate: 1.08 };
+    }
+
+    // Nível 2: Qualquer voz feminina que não seja a clássica Maria idosa
+    const vozFemininaModerna = vozesPt.find(
+      (v) =>
+        naoEhMasculino(v) &&
+        !v.name.toLowerCase().includes('maria') &&
+        (v.name.toLowerCase().includes('female') ||
+          v.name.toLowerCase().includes('mulher') ||
+          v.name.toLowerCase().includes('online'))
+    );
+
+    if (vozFemininaModerna) {
+      return { voice: vozFemininaModerna, pitch: 1.14, rate: 1.08 };
+    }
+
+    // Nível 3: Qualquer voz em português que não seja masculina nem Maria
+    const vozSemMaria = vozesPt.find(
+      (v) => naoEhMasculino(v) && !v.name.toLowerCase().includes('maria')
+    );
+
+    if (vozSemMaria) {
+      return { voice: vozSemMaria, pitch: 1.16, rate: 1.10 };
+    }
+
+    // Nível 4: Fallback caso o SO só disponha de Microsoft Maria
+    // Ajusta o pitch para 1.25 e velocidade para 1.12 para eliminar o tom idoso e soar jovem e nítida
+    const vozMaria =
+      vozesPt.find((v) => v.name.toLowerCase().includes('maria')) || vozesPt[0] || null;
+
+    return { voice: vozMaria, pitch: 1.25, rate: 1.12 };
+  };
+
+  // Executa a fala com o perfil jovem da assistente
   const falarTexto = (texto: string, aoTerminar?: () => void) => {
     if (!('speechSynthesis' in window) || !texto) {
       aoTerminar?.();
@@ -60,29 +159,12 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
     const utterance = new SpeechSynthesisUtterance(texto);
     utterance.lang = 'pt-BR';
 
-    // Seleciona a melhor voz natural disponível no navegador
-    const vozes = window.speechSynthesis.getVoices();
-    const vozIdeal =
-      vozes.find(
-        (v) =>
-          v.lang.replace('_', '-').toLowerCase().includes('pt-br') &&
-          (v.name.includes('Natural') ||
-            v.name.includes('Google') ||
-            v.name.includes('Francisca') ||
-            v.name.includes('Camila') ||
-            v.name.includes('Vitoria') ||
-            v.name.includes('Luciana') ||
-            v.name.includes('Felipe') ||
-            v.name.includes('Yuri'))
-      ) || vozes.find((v) => v.lang.toLowerCase().includes('pt'));
-
-    if (vozIdeal) {
-      utterance.voice = vozIdeal;
+    const { voice, pitch, rate } = selecionarVozFemininaJovem();
+    if (voice) {
+      utterance.voice = voice;
     }
-
-    // Tom natural, sem distorção e com cadência humana
-    utterance.pitch = 1.0;
-    utterance.rate = 1.02;
+    utterance.pitch = pitch;
+    utterance.rate = rate;
 
     utterance.onstart = () => setFalando(true);
     utterance.onend = () => {
