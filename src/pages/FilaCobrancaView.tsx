@@ -2,15 +2,12 @@ import React, { useState, useMemo } from 'react';
 import {
   Search,
   Filter,
-  RefreshCw,
   Building2,
   User,
   ArrowUpDown,
   FileSpreadsheet,
-  CheckCircle2,
 } from 'lucide-react';
 import type { ItemFilaCobranca } from '../types/tributario';
-import { ApiService } from '../services/api';
 
 interface FilaCobrancaViewProps {
   fila: ItemFilaCobranca[];
@@ -21,7 +18,6 @@ interface FilaCobrancaViewProps {
 export const FilaCobrancaView: React.FC<FilaCobrancaViewProps> = ({
   fila,
   aoConsultarCpf,
-  aoRecarregarDados,
 }) => {
   const [busca, setBusca] = useState('');
   const [filtroFaixa, setFiltroFaixa] = useState<'todos' | 'grande' | 'medio' | 'pequeno'>('todos');
@@ -29,8 +25,6 @@ export const FilaCobrancaView: React.FC<FilaCobrancaViewProps> = ({
   const [filtroBairro, setFiltroBairro] = useState<string>('todos');
   const [apenasAjuizados, setApenasAjuizados] = useState(false);
   const [ordenarPor, setOrdenarPor] = useState<'score' | 'valor'>('score');
-  const [sincronizando, setSincronizando] = useState(false);
-  const [mensagemAviso, setMensagemAviso] = useState<string | null>(null);
 
   const listaBairros = useMemo(() => {
     const bairrosSet = new Set<string>();
@@ -110,20 +104,6 @@ export const FilaCobrancaView: React.FC<FilaCobrancaViewProps> = ({
     return { totalRegistros, montanteTotal, totalAjuizados };
   }, [filaFiltrada]);
 
-  const handleSincronizarBanco = async () => {
-    setSincronizando(true);
-    setMensagemAviso(null);
-    try {
-      const resp = await ApiService.sincronizarBanco();
-      setMensagemAviso(`Sincronização concluída: ${resp.mensagem}`);
-      if (aoRecarregarDados) aoRecarregarDados();
-    } catch {
-      setMensagemAviso('Falha na sincronização direta. Operando com dados em cache local.');
-    } finally {
-      setSincronizando(false);
-    }
-  };
-
   const exportarCSV = () => {
     const cabecalho = 'Posição,Nome,Documento,Score,Débito Total,Bairro,Ajuizados\n';
     const linhas = filaFiltrada.map((item, idx) => {
@@ -168,23 +148,8 @@ export const FilaCobrancaView: React.FC<FilaCobrancaViewProps> = ({
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Exportar CSV</span>
           </button>
-          <button
-            onClick={handleSincronizarBanco}
-            disabled={sincronizando}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-[#7f1d1d] text-white rounded hover:bg-[#991b1b] transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${sincronizando ? 'animate-spin' : ''}`} />
-            <span>{sincronizando ? 'Atualizando...' : 'Atualizar Fila'}</span>
-          </button>
         </div>
       </div>
-
-      {mensagemAviso && (
-        <div className="p-3 bg-neutral-100 border-l-4 border-neutral-600 text-xs text-neutral-800 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-neutral-700" />
-          <span>{mensagemAviso}</span>
-        </div>
-      )}
 
       {/* Resumo Métrico Sóbrio */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

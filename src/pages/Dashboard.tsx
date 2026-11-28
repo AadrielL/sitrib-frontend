@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCw, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { ItemFilaCobranca, IndicadoresDashboard } from '../types/tributario';
 import { ApiService } from '../services/api';
 
@@ -14,12 +14,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   fila,
   aoVerFila,
   aoConsultarCpf,
-  aoRecarregarDados,
 }) => {
   const [indicadores, setIndicadores] = useState<(IndicadoresDashboard & Record<string, any>) | null>(null);
   const [parecerIA, setParecerIA] = useState<any>(null);
-  const [carregando, setCarregando] = useState<boolean>(false);
-  const [mensagem, setMensagem] = useState<string>('');
 
   const carregarDados = async () => {
     const ind = await ApiService.obterIndicadores();
@@ -31,21 +28,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   useEffect(() => {
     carregarDados();
   }, []);
-
-  const handleSincronizarBanco = async () => {
-    setCarregando(true);
-    setMensagem('');
-    try {
-      const res = await ApiService.sincronizarBanco();
-      await carregarDados();
-      if (aoRecarregarDados) aoRecarregarDados();
-      setMensagem(res.mensagem || 'Banco PostgreSQL sincronizado.');
-    } catch (err: any) {
-      setMensagem(err.message || 'Modo exemplo local ativo.');
-    } finally {
-      setCarregando(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -62,22 +44,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             Visão consolidada do estoque da Dívida Ativa, Arrecadação Municipal Oficial e indicadores socioeconômicos de Palmas.
           </p>
         </div>
-
-        <button
-          onClick={handleSincronizarBanco}
-          disabled={carregando}
-          className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#7f1d1d] hover:bg-[#601515] text-white rounded text-xs font-semibold transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${carregando ? 'animate-spin' : ''}`} />
-          <span>{carregando ? 'Atualizando...' : 'Atualizar Base Cadastral'}</span>
-        </button>
       </div>
-
-      {mensagem && (
-        <div className="p-3 bg-neutral-100 border-l-4 border-[#7f1d1d] text-neutral-800 text-xs">
-          {mensagem}
-        </div>
-      )}
 
       {/* Métricas Sóbrias (Fundo Branco, Borda Cinza e Destaque Vinho/Preto) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Search,
-  RefreshCw,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
@@ -16,8 +15,6 @@ export const ReceitasPrefeituraView: React.FC = () => {
   const [buscaTributo, setBuscaTributo] = useState<string>('');
   const [nivelHierarquico, setNivelHierarquico] = useState<number | undefined>(undefined);
   const [apenasRaiz, setApenasRaiz] = useState<boolean>(false);
-  const [executandoIngestao, setExecutandoIngestao] = useState(false);
-  const [mensagemIngestao, setMensagemIngestao] = useState<string | null>(null);
 
   const carregarReceitas = async (pag: number = pagina) => {
     setCarregando(true);
@@ -47,20 +44,6 @@ export const ReceitasPrefeituraView: React.FC = () => {
     carregarReceitas(1);
   };
 
-  const handleIngestao = async () => {
-    setExecutandoIngestao(true);
-    setMensagemIngestao(null);
-    try {
-      const resp = await ApiService.executarIngestaoCompleta();
-      setMensagemIngestao(resp.mensagem || 'Ingestão e auditoria contábil concluídas com sucesso.');
-      carregarReceitas(1);
-    } catch {
-      setMensagemIngestao('Falha na ingestão direta. Exibindo dados locais consolidados.');
-    } finally {
-      setExecutandoIngestao(false);
-    }
-  };
-
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Cabeçalho */}
@@ -77,22 +60,7 @@ export const ReceitasPrefeituraView: React.FC = () => {
             Base oficial da Prefeitura de Palmas auditada contra a Armadilha da Dupla Contagem Contábil.
           </p>
         </div>
-
-        <button
-          onClick={handleIngestao}
-          disabled={executandoIngestao}
-          className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-neutral-700 text-white rounded hover:bg-neutral-800 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${executandoIngestao ? 'animate-spin' : ''}`} />
-          <span>{executandoIngestao ? 'Auditando...' : 'Reauditar Base Contábil'}</span>
-        </button>
       </div>
-
-      {mensagemIngestao && (
-        <div className="p-3 bg-neutral-100 border-l-4 border-neutral-700 text-xs text-neutral-800">
-          {mensagemIngestao}
-        </div>
-      )}
 
       {/* Alerta Técnico da Armadilha 5.4 da Contabilidade Pública */}
       <div className="bg-white border border-neutral-300 rounded p-4 space-y-2">
