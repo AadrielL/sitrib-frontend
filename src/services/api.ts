@@ -1407,4 +1407,36 @@ export class ApiService {
       return '';
     }
   }
+
+  static async consultarGuiaNavegacaoVoz(
+    comando: string,
+    abaAtual: string = 'painel'
+  ): Promise<{
+    acao: 'NAVEGAR' | 'EXPLICAR' | 'ORIENTAR' | 'DESATIVAR' | 'IGNORAR';
+    aba_destino: string | null;
+    resposta_falada: string;
+    deve_desativar: boolean;
+  }> {
+    try {
+      const response = await fetch(
+        `${ENDPOINTS_REGISTRY.IA_PREDICAO_API}/agentes/guia-navegacao-voz`,
+        {
+          method: 'POST',
+          headers: ApiService.obterHeaders(),
+          body: JSON.stringify({ comando, aba_atual: abaAtual }),
+        }
+      );
+      if (response.ok) {
+        return await response.json();
+      }
+    } catch (err) {
+      console.warn('Falha ao acionar Agente Guia:', err);
+    }
+    return {
+      acao: 'EXPLICAR',
+      aba_destino: null,
+      resposta_falada: 'Olá! Sou o Guia SITRIB. Diga para onde deseja navegar, como Mapa, Fila ou Receitas.',
+      deve_desativar: false,
+    };
+  }
 }

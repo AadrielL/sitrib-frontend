@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { AbaNavegacao } from './Navbar';
 import type { UsuarioLogado } from '../types/tributario';
+import { ApiService } from '../services/api';
 import { iniciarCapturaVozUniversal } from '../utils/gravadorVoz';
 import type { SessaoGravacao } from '../utils/gravadorVoz';
 
@@ -46,10 +47,11 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
   const sessaoVozRef = useRef<SessaoGravacao | null>(null);
   const timerInatividadeRef = useRef<any>(null);
   const ultimaTranscricaoRef = useRef<string>('');
+  const processandoComandoRef = useRef<boolean>(false);
 
-  // 1. VOZ JOVEM, DINÂMICA E ENÉRGICA (SpeechSynthesis)
+  // 1. VOZ NATURAL E ACOLHEDORA DO AGENTE GUIA SITRIB
   const falarTexto = (texto: string, aoTerminar?: () => void) => {
-    if (!('speechSynthesis' in window)) {
+    if (!('speechSynthesis' in window) || !texto) {
       aoTerminar?.();
       return;
     }
@@ -58,30 +60,29 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
     const utterance = new SpeechSynthesisUtterance(texto);
     utterance.lang = 'pt-BR';
 
-    // Seleciona vozes jovens e modernas brasileiras disponíveis
+    // Seleciona a melhor voz natural disponível no navegador
     const vozes = window.speechSynthesis.getVoices();
-    const vozJovem =
+    const vozIdeal =
       vozes.find(
         (v) =>
           v.lang.replace('_', '-').toLowerCase().includes('pt-br') &&
-          (v.name.includes('Google') ||
-            v.name.includes('Natural') ||
+          (v.name.includes('Natural') ||
+            v.name.includes('Google') ||
             v.name.includes('Francisca') ||
-            v.name.includes('Luciana') ||
             v.name.includes('Camila') ||
             v.name.includes('Vitoria') ||
+            v.name.includes('Luciana') ||
             v.name.includes('Felipe') ||
-            v.name.includes('Yuri') ||
-            v.name.includes('Letícia'))
+            v.name.includes('Yuri'))
       ) || vozes.find((v) => v.lang.toLowerCase().includes('pt'));
 
-    if (vozJovem) {
-      utterance.voice = vozJovem;
+    if (vozIdeal) {
+      utterance.voice = vozIdeal;
     }
 
-    // Timbre jovem e tom amigável
-    utterance.pitch = 1.22;
-    utterance.rate = 1.14;
+    // Tom natural, sem distorção e com cadência humana
+    utterance.pitch = 1.0;
+    utterance.rate = 1.02;
 
     utterance.onstart = () => setFalando(true);
     utterance.onend = () => {
@@ -96,91 +97,133 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  // 2. REINICIA TIMER DE 5 SEGUNDOS DE INATIVIDADE
-  const renovarTimerInatividade = () => {
-    if (timerInatividadeRef.current) {
-      clearTimeout(timerInatividadeRef.current);
-    }
-    timerInatividadeRef.current = setTimeout(() => {
-      // Passaram 5 segundos sem novo áudio: autoexecuta imediatamente
-      if (sessaoVozRef.current && sessaoVozRef.current.estaGravando()) {
-        const textoAcumulado = ultimaTranscricaoRef.current;
-        sessaoVozRef.current.parar();
-        sessaoVozRef.current = null;
-        setOuvindoVoz(false);
-        if (textoAcumulado && textoAcumulado.trim()) {
-          processarComandoVoz(textoAcumulado.trim());
-        } else {
-          tratarComandoNaoEntendido();
-        }
-      }
-    }, 5000);
-  };
-
-  const tratarComandoNaoEntendido = (comandoFalado?: string) => {
-    const textoAviso = comandoFalado
-      ? `Não consegui entender "${comandoFalado}". Pode repetir para onde deseja ir?`
-      : 'Não ouvi o comando. Pode falar novamente para onde deseja ir?';
-    
-    setMensagemVoz(textoAviso);
-    falarTexto(textoAviso, () => {
-      // Ao terminar de falar a pergunta, reabre o microfone automaticamente
-      setTimeout(() => {
-        iniciarEscuta();
-      }, 400);
-    });
-  };
-
+  // 2. CONTROLE DA ESCUTA CONTÍNUA
   const iniciarEscuta = () => {
+    if (processandoComandoRef.current) return;
     if (sessaoVozRef.current && sessaoVozRef.current.estaGravando()) {
       sessaoVozRef.current.parar();
     }
     ultimaTranscricaoRef.current = '';
-    setTranscricaoAoVivo('');
 
     const sessao = iniciarCapturaVozUniversal({
       aoIniciar: () => {
         setOuvindoVoz(true);
-        setMensagemVoz('Ouvindo... Fale o destino desejado.');
-        renovarTimerInatividade();
+        setMensagemVoz('Agente Guia SITRIB ativo • Ouvindo comandos...');
       },
       aoProgresso: (texto) => {
         ultimaTranscricaoRef.current = texto;
         setTranscricaoAoVivo(texto);
-        renovarTimerInatividade();
+        renovarTimerSilencio();
       },
       aoConcluir: (textoFinal) => {
         if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
-        setOuvindoVoz(false);
-        sessaoVozRef.current = null;
         const texto = (textoFinal || ultimaTranscricaoRef.current || '').trim();
         if (texto) {
-          setTranscricaoAoVivo(texto);
           processarComandoVoz(texto);
         } else {
-          tratarComandoNaoEntendido();
+          // Se não houve fala (silêncio), apenas reinicia suavemente a escuta contínua sem avisos chatos
+          reiniciarEscutaSilenciosa();
         }
       },
-      aoErro: (erro) => {
+      aoErro: () => {
         if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
-        setOuvindoVoz(false);
-        sessaoVozRef.current = null;
-        setMensagemVoz(erro);
-        setTimeout(() => setMensagemVoz(null), 4000);
+        reiniciarEscutaSilenciosa();
       },
     });
 
     sessaoVozRef.current = sessao;
   };
 
-  // 3. INICIALIZAÇÃO AUTOMÁTICA POR PADRÃO
+  const renovarTimerSilencio = () => {
+    if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
+    timerInatividadeRef.current = setTimeout(() => {
+      // 5 segundos de silêncio após falar: encerra e processa o que ouviu
+      if (sessaoVozRef.current && sessaoVozRef.current.estaGravando()) {
+        const texto = ultimaTranscricaoRef.current.trim();
+        sessaoVozRef.current.parar();
+        sessaoVozRef.current = null;
+        if (texto) {
+          processarComandoVoz(texto);
+        } else {
+          reiniciarEscutaSilenciosa();
+        }
+      }
+    }, 5000);
+  };
+
+  const reiniciarEscutaSilenciosa = () => {
+    if (processandoComandoRef.current) return;
+    setOuvindoVoz(true);
+    setTranscricaoAoVivo('');
+    setTimeout(() => {
+      if (!processandoComandoRef.current) {
+        iniciarEscuta();
+      }
+    }, 600);
+  };
+
+  // 3. PROCESSAMENTO INTELIGENTE PELO AGENTE GUIA SITRIB COM GEMINI
+  const processarComandoVoz = async (comandoBruto: string) => {
+    const comando = comandoBruto.trim();
+    if (!comando) return;
+
+    processandoComandoRef.current = true;
+    setTranscricaoAoVivo(comando);
+    setMensagemVoz(`Processando com Agente Guia: "${comando}"`);
+
+    try {
+      const guiaResp = await ApiService.consultarGuiaNavegacaoVoz(comando, abaAtiva);
+
+      // CASO 1: USUÁRIO PEDIU PARA DESATIVAR
+      if (guiaResp.deve_desativar) {
+        if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
+        if (sessaoVozRef.current) sessaoVozRef.current.parar();
+        sessaoVozRef.current = null;
+        setOuvindoVoz(false);
+        setTranscricaoAoVivo('');
+        setMensagemVoz('Comando de voz desativado pelo usuário.');
+        falarTexto(guiaResp.resposta_falada, () => {
+          processandoComandoRef.current = false;
+        });
+        return;
+      }
+
+      // CASO 2: NAVEGAÇÃO ENTRE ABAS
+      if (guiaResp.acao === 'NAVEGAR' && guiaResp.aba_destino) {
+        aoMudarAba(guiaResp.aba_destino as AbaNavegacao);
+        setMensagemVoz(`Navegando: ${guiaResp.resposta_falada}`);
+        falarTexto(guiaResp.resposta_falada, () => {
+          processandoComandoRef.current = false;
+          // Continua ouvindo após a ação
+          reiniciarEscutaSilenciosa();
+        });
+        return;
+      }
+
+      // CASO 3: EXPLICAÇÃO, INSTRUÇÕES OU CONSULTA GERAL
+      if (guiaResp.resposta_falada) {
+        setMensagemVoz(guiaResp.resposta_falada);
+        falarTexto(guiaResp.resposta_falada, () => {
+          processandoComandoRef.current = false;
+          // Continua ouvindo após a explicação
+          reiniciarEscutaSilenciosa();
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn('Erro ao processar comando com Agente Guia:', err);
+    }
+
+    processandoComandoRef.current = false;
+    reiniciarEscutaSilenciosa();
+  };
+
+  // 4. ATIVAÇÃO POR PADRÃO
   useEffect(() => {
-    // Inicia escuta automática logo ao carregar
     const timerAuto = setTimeout(() => {
       iniciarEscuta();
     }, 1200);
 
-    // Se o navegador exigir interação prévia do usuário, ativa no primeiro toque/clique
     const handlePrimeiraInteracao = () => {
       if (!sessaoVozRef.current || !sessaoVozRef.current.estaGravando()) {
         iniciarEscuta();
@@ -238,155 +281,17 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [abaAtiva, modoVisual]);
 
-  const processarComandoVoz = (comandoBruto: string) => {
-    const comando = (comandoBruto || '').toLowerCase().trim();
-    setMensagemVoz(`Comando: "${comandoBruto}"`);
-
-    // 1. MACRORREGIÕES E MAPA DE PALMAS
-    if (
-      comando.includes('mapa') ||
-      comando.includes('região') ||
-      comando.includes('regiao') ||
-      comando.includes('regiões') ||
-      comando.includes('regioes') ||
-      comando.includes('macrorregi') ||
-      comando.includes('calor') ||
-      comando.includes('palmas') ||
-      comando.includes('territóri') ||
-      comando.includes('territori') ||
-      comando.includes('aureny') ||
-      comando.includes('taquaralto') ||
-      comando.includes('graciosa')
-    ) {
-      aoMudarAba('macrorregioes');
-      falarTexto('Navegando para o Mapa Territorial e Macrorregiões Fiscais de Palmas.');
-    }
-    // 2. FILA DE COBRANÇA
-    else if (
-      comando.includes('fila') ||
-      comando.includes('devedor') ||
-      comando.includes('cobrança') ||
-      comando.includes('cobranca') ||
-      comando.includes('prioritári') ||
-      comando.includes('prioritari')
-    ) {
-      aoMudarAba('fila');
-      falarTexto('Navegando para a Fila Prioritária de Cobrança.');
-    }
-    // 3. REVISÃO DE MULTAS E ENCARGOS
-    else if (
-      comando.includes('multa') ||
-      comando.includes('revis') ||
-      comando.includes('saneamento') ||
-      comando.includes('encargo') ||
-      comando.includes('erro') ||
-      comando.includes('anomalia')
-    ) {
-      aoMudarAba('multas');
-      falarTexto('Navegando para a Revisão de Multas e Saneamento de Encargos.');
-    }
-    // 4. DOSSIÊ / CONSULTA CPF
-    else if (
-      comando.includes('dossi') ||
-      comando.includes('cpf') ||
-      comando.includes('cnpj') ||
-      comando.includes('busca') ||
-      comando.includes('consult') ||
-      comando.includes('contribuinte')
-    ) {
-      aoMudarAba('dossie');
-      falarTexto('Navegando para o Dossiê e Consulta Cadastral.');
-    }
-    // 5. PAINEL GERAL / DASHBOARD
-    else if (
-      comando.includes('painel') ||
-      comando.includes('dash') ||
-      comando.includes('geral') ||
-      comando.includes('início') ||
-      comando.includes('inicio') ||
-      comando.includes('home')
-    ) {
-      aoMudarAba('painel');
-      falarTexto('Navegando para o Painel Geral de Arrecadação.');
-    }
-    // 6. CAPACIDADE CONTRIBUTIVA E NEGOCIAÇÃO
-    else if (
-      comando.includes('capacidade') ||
-      comando.includes('negocia') ||
-      comando.includes('fairness') ||
-      comando.includes('acordo') ||
-      comando.includes('parcela')
-    ) {
-      aoMudarAba('capacidade');
-      falarTexto('Navegando para o painel de Capacidade Contributiva e Negociação.');
-    }
-    // 7. AGENTES FISCAIS DE IA
-    else if (
-      comando.includes('agente') ||
-      comando.includes('ia') ||
-      comando.includes('inteligência') ||
-      comando.includes('inteligencia') ||
-      comando.includes('robô') ||
-      comando.includes('robo') ||
-      comando.includes('assistente')
-    ) {
-      aoMudarAba('agentes');
-      falarTexto('Navegando para o Catálogo de Assistentes Fiscais de Inteligência Artificial.');
-    }
-    // 8. RECEITAS MUNICIPAIS E TRANSPARÊNCIA
-    else if (
-      comando.includes('receita') ||
-      comando.includes('arrecada') ||
-      comando.includes('transparência') ||
-      comando.includes('transparencia') ||
-      comando.includes('prefeitura')
-    ) {
-      aoMudarAba('receitas');
-      falarTexto('Navegando para a Consulta de Receitas Municipais.');
-    }
-    // 9. SIMULADOR DE REAJUSTE
-    else if (
-      comando.includes('simula') ||
-      comando.includes('reajuste') ||
-      comando.includes('alíquota') ||
-      comando.includes('aliquota') ||
-      comando.includes('tarifa')
-    ) {
-      aoMudarAba('simulador');
-      falarTexto('Navegando para o Simulador de Reajuste Tributário.');
-    }
-    // 10. ACESSIBILIDADE
-    else if (comando.includes('ler') || comando.includes('falar') || comando.includes('ajuda')) {
-      lerConteudoTela();
-    } else if (comando.includes('contraste')) {
-      aoMudarModoVisual('contraste');
-      falarTexto('Modo alto contraste ativado.');
-    } else if (comando.includes('limpo') || comando.includes('simplificado')) {
-      aoMudarModoVisual('limpo');
-      falarTexto('Modo de leitura limpa ativado.');
-    } else if (comando.includes('padrão') || comando.includes('padrao') || comando.includes('normal')) {
-      aoMudarModoVisual('padrao');
-      falarTexto('Modo visual padrão restaurado.');
-    } else {
-      // Se não compreendeu o comando, aciona repetição inteligente
-      tratarComandoNaoEntendido(comandoBruto);
-      return;
-    }
-
-    setTimeout(() => {
-      setMensagemVoz(null);
-      setTranscricaoAoVivo('');
-    }, 4000);
-  };
-
   const alternarMicrofone = () => {
-    if (ouvindoVoz && sessaoVozRef.current) {
+    if (ouvindoVoz) {
       if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
-      sessaoVozRef.current.parar();
+      if (sessaoVozRef.current) sessaoVozRef.current.parar();
       sessaoVozRef.current = null;
       setOuvindoVoz(false);
+      setMensagemVoz('Comando de voz desativado.');
+      falarTexto('Comando de voz desativado.');
       return;
     }
+    processandoComandoRef.current = false;
     iniciarEscuta();
   };
 
@@ -547,58 +452,58 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
           </div>
         </div>
 
-        {/* Feedback visual de comando de voz ativo e transcrição em tempo real (Global em Todo o Site) */}
+        {/* Feedback visual do Agente Guia SITRIB (Global em Todo o Site) */}
         {(ouvindoVoz || mensagemVoz || transcricaoAoVivo) && (
-          <div className="max-w-7xl mx-auto mt-2 p-3 bg-gradient-to-r from-slate-900 via-neutral-900 to-slate-900 border-2 border-rose-500/60 rounded-xl text-white text-xs shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
+          <div className="max-w-7xl mx-auto mt-2 p-3 bg-gradient-to-r from-slate-900 via-neutral-900 to-slate-900 border-2 border-[#7f1d1d]/80 rounded-xl text-white text-xs shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2">
             <div className="flex items-center gap-3">
-              <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-rose-600/30 border border-rose-500 shrink-0">
-                <Mic className="w-4 h-4 text-rose-400 animate-pulse" />
+              <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-[#7f1d1d]/40 border border-[#7f1d1d] shrink-0">
+                <Mic className="w-4 h-4 text-rose-300 animate-pulse" />
                 {ouvindoVoz && <span className="absolute -top-1 -right-1 w-3 h-3 bg-rose-500 rounded-full animate-ping" />}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-rose-400 uppercase tracking-wider text-[11px]">
-                    {ouvindoVoz ? 'Navegação por Voz Ativa (Qualquer Aparelho)' : 'Comando Processado'}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-rose-300 uppercase tracking-wider text-[11px]">
+                    {ouvindoVoz ? 'Agente Guia SITRIB Ativo • Ouvindo Comandos' : 'Agente Guia SITRIB'}
                   </span>
-                  <span className="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700">
-                    Alt + V
+                  <span className="text-[10px] bg-slate-800 text-amber-300 px-1.5 py-0.5 rounded border border-slate-700">
+                    Diga "Desativar comando de voz" para desligar
                   </span>
                 </div>
-                <div className="mt-0.5 text-slate-200">
+                <div className="mt-1 text-slate-200">
                   {transcricaoAoVivo ? (
                     <span className="text-amber-300 font-semibold text-sm">
                       "{transcricaoAoVivo}"
                     </span>
                   ) : (
-                    <span>{mensagemVoz || 'Fale o destino: "Mapa de Palmas", "Fila de Cobrança", "Revisar Multas", "Receitas", "Dossiê"...'}</span>
+                    <span className="text-slate-300">
+                      {mensagemVoz || 'Peça para navegar ("Abrir mapa", "Fila", "Multas", "Receitas") ou pergunte sobre as abas e os agentes.'}
+                    </span>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              {ouvindoVoz && (
-                <button
-                  onClick={alternarMicrofone}
-                  className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs shadow transition cursor-pointer"
-                >
-                  Concluir & Navegar
-                </button>
-              )}
+            <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
               <button
                 onClick={() => {
-                  if (sessaoVozRef.current) {
-                    sessaoVozRef.current.parar();
-                    sessaoVozRef.current = null;
-                  }
-                  setOuvindoVoz(false);
-                  setMensagemVoz(null);
-                  setTranscricaoAoVivo('');
+                  falarTexto(
+                    'Olá! Sou o Guia SITRIB. Posso te levar para o Mapa de Palmas, a Fila de Cobrança, a Revisão de Multas, o Dossiê do Contribuinte ou as Receitas Municipais. Você gostaria de conhecer alguma dessas áreas ou entender como nossos 4 agentes de inteligência artificial atuam?'
+                  );
                 }}
-                className="text-slate-400 hover:text-white p-1 rounded"
-                title="Fechar"
+                className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[11px] transition cursor-pointer"
+                title="Pedir instruções de como o sistema funciona"
               >
-                <X className="w-4 h-4" />
+                Instruções & Ajuda
+              </button>
+
+              <button
+                onClick={() => {
+                  alternarMicrofone();
+                }}
+                className="px-3 py-1 bg-neutral-800 hover:bg-red-900/80 text-rose-300 hover:text-white border border-neutral-700 rounded-lg text-xs font-semibold shadow transition cursor-pointer"
+                title="Desativar comando de voz"
+              >
+                Desativar Voz
               </button>
             </div>
           </div>
