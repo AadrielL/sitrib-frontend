@@ -49,13 +49,24 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
   const [gravandoVoz, setGravandoVoz] = useState<boolean>(false);
   const [sessaoVoz, setSessaoVoz] = useState<SessaoGravacao | null>(null);
   const [statusVoz, setStatusVoz] = useState<string>('');
+  const timerCopilotInatividadeRef = useRef<any>(null);
   // ReAct recolhido por padrão para tela limpa e sem poluição
   const [reactExpandidoIds, setReactExpandidoIds] = useState<Record<string, boolean>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const renovarTimerCopilot = (sessaoAtiva: SessaoGravacao) => {
+    if (timerCopilotInatividadeRef.current) clearTimeout(timerCopilotInatividadeRef.current);
+    timerCopilotInatividadeRef.current = setTimeout(() => {
+      if (sessaoAtiva && sessaoAtiva.estaGravando()) {
+        sessaoAtiva.parar();
+      }
+    }, 5000);
+  };
+
   const handleAlternarGravacaoVoz = () => {
     if (gravandoVoz && sessaoVoz) {
+      if (timerCopilotInatividadeRef.current) clearTimeout(timerCopilotInatividadeRef.current);
       sessaoVoz.parar();
       setSessaoVoz(null);
       setGravandoVoz(false);
@@ -67,12 +78,15 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
       aoIniciar: () => {
         setGravandoVoz(true);
         setStatusVoz('Ouvindo áudio... Fale agora.');
+        renovarTimerCopilot(sessao);
       },
       aoProgresso: (texto) => {
         setInputTexto(texto);
-        setStatusVoz('Capturando voz...');
+        setStatusVoz('Capturando voz (5s de silêncio para autoenviar)...');
+        renovarTimerCopilot(sessao);
       },
       aoConcluir: (textoFinal) => {
+        if (timerCopilotInatividadeRef.current) clearTimeout(timerCopilotInatividadeRef.current);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');
@@ -82,6 +96,7 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
         }
       },
       aoErro: (msg) => {
+        if (timerCopilotInatividadeRef.current) clearTimeout(timerCopilotInatividadeRef.current);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');

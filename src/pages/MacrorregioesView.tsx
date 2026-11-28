@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   RefreshCw,
   BrainCircuit,
@@ -97,6 +97,7 @@ export const MacrorregioesView: React.FC = () => {
   const [gravandoVoz, setGravandoVoz] = useState<boolean>(false);
   const [sessaoVoz, setSessaoVoz] = useState<SessaoGravacao | null>(null);
   const [statusVoz, setStatusVoz] = useState<string>('');
+  const timerInatividadeChatRef = useRef<any>(null);
   // ReAct recolhido por padrão para manter a tela limpa e focar no texto da resposta
   const [reactExpandidoIds, setReactExpandidoIds] = useState<Record<string, boolean>>({});
 
@@ -104,8 +105,19 @@ export const MacrorregioesView: React.FC = () => {
     setReactExpandidoIds((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
   };
 
+  const renovarTimerChat = (sessaoAtiva: SessaoGravacao) => {
+    if (timerInatividadeChatRef.current) clearTimeout(timerInatividadeChatRef.current);
+    timerInatividadeChatRef.current = setTimeout(() => {
+      // 5 segundos sem nova fala: autoexecuta e envia
+      if (sessaoAtiva && sessaoAtiva.estaGravando()) {
+        sessaoAtiva.parar();
+      }
+    }, 5000);
+  };
+
   const handleAlternarGravacaoVoz = () => {
     if (gravandoVoz && sessaoVoz) {
+      if (timerInatividadeChatRef.current) clearTimeout(timerInatividadeChatRef.current);
       sessaoVoz.parar();
       setSessaoVoz(null);
       setGravandoVoz(false);
@@ -117,12 +129,15 @@ export const MacrorregioesView: React.FC = () => {
       aoIniciar: () => {
         setGravandoVoz(true);
         setStatusVoz('Ouvindo áudio... Fale agora.');
+        renovarTimerChat(sessao);
       },
       aoProgresso: (texto) => {
         setInputChat(texto);
-        setStatusVoz('Identificando fala...');
+        setStatusVoz('Identificando fala (5s de silêncio para autoenviar)...');
+        renovarTimerChat(sessao);
       },
       aoConcluir: (textoFinal) => {
+        if (timerInatividadeChatRef.current) clearTimeout(timerInatividadeChatRef.current);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');
@@ -132,6 +147,7 @@ export const MacrorregioesView: React.FC = () => {
         }
       },
       aoErro: (msg) => {
+        if (timerInatividadeChatRef.current) clearTimeout(timerInatividadeChatRef.current);
         setGravandoVoz(false);
         setSessaoVoz(null);
         setStatusVoz('');

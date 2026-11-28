@@ -44,6 +44,158 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
   const [modalAtalhosAberto, setModalAtalhosAberto] = useState(false);
 
   const sessaoVozRef = useRef<SessaoGravacao | null>(null);
+  const timerInatividadeRef = useRef<any>(null);
+  const ultimaTranscricaoRef = useRef<string>('');
+
+  // 1. VOZ JOVEM, DINÂMICA E ENÉRGICA (SpeechSynthesis)
+  const falarTexto = (texto: string, aoTerminar?: () => void) => {
+    if (!('speechSynthesis' in window)) {
+      aoTerminar?.();
+      return;
+    }
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(texto);
+    utterance.lang = 'pt-BR';
+
+    // Seleciona vozes jovens e modernas brasileiras disponíveis
+    const vozes = window.speechSynthesis.getVoices();
+    const vozJovem =
+      vozes.find(
+        (v) =>
+          v.lang.replace('_', '-').toLowerCase().includes('pt-br') &&
+          (v.name.includes('Google') ||
+            v.name.includes('Natural') ||
+            v.name.includes('Francisca') ||
+            v.name.includes('Luciana') ||
+            v.name.includes('Camila') ||
+            v.name.includes('Vitoria') ||
+            v.name.includes('Felipe') ||
+            v.name.includes('Yuri') ||
+            v.name.includes('Letícia'))
+      ) || vozes.find((v) => v.lang.toLowerCase().includes('pt'));
+
+    if (vozJovem) {
+      utterance.voice = vozJovem;
+    }
+
+    // Timbre jovem e tom amigável
+    utterance.pitch = 1.22;
+    utterance.rate = 1.14;
+
+    utterance.onstart = () => setFalando(true);
+    utterance.onend = () => {
+      setFalando(false);
+      aoTerminar?.();
+    };
+    utterance.onerror = () => {
+      setFalando(false);
+      aoTerminar?.();
+    };
+
+    window.speechSynthesis.speak(utterance);
+  };
+
+  // 2. REINICIA TIMER DE 5 SEGUNDOS DE INATIVIDADE
+  const renovarTimerInatividade = () => {
+    if (timerInatividadeRef.current) {
+      clearTimeout(timerInatividadeRef.current);
+    }
+    timerInatividadeRef.current = setTimeout(() => {
+      // Passaram 5 segundos sem novo áudio: autoexecuta imediatamente
+      if (sessaoVozRef.current && sessaoVozRef.current.estaGravando()) {
+        const textoAcumulado = ultimaTranscricaoRef.current;
+        sessaoVozRef.current.parar();
+        sessaoVozRef.current = null;
+        setOuvindoVoz(false);
+        if (textoAcumulado && textoAcumulado.trim()) {
+          processarComandoVoz(textoAcumulado.trim());
+        } else {
+          tratarComandoNaoEntendido();
+        }
+      }
+    }, 5000);
+  };
+
+  const tratarComandoNaoEntendido = (comandoFalado?: string) => {
+    const textoAviso = comandoFalado
+      ? `Não consegui entender "${comandoFalado}". Pode repetir para onde deseja ir?`
+      : 'Não ouvi o comando. Pode falar novamente para onde deseja ir?';
+    
+    setMensagemVoz(textoAviso);
+    falarTexto(textoAviso, () => {
+      // Ao terminar de falar a pergunta, reabre o microfone automaticamente
+      setTimeout(() => {
+        iniciarEscuta();
+      }, 400);
+    });
+  };
+
+  const iniciarEscuta = () => {
+    if (sessaoVozRef.current && sessaoVozRef.current.estaGravando()) {
+      sessaoVozRef.current.parar();
+    }
+    ultimaTranscricaoRef.current = '';
+    setTranscricaoAoVivo('');
+
+    const sessao = iniciarCapturaVozUniversal({
+      aoIniciar: () => {
+        setOuvindoVoz(true);
+        setMensagemVoz('Ouvindo... Fale o destino desejado.');
+        renovarTimerInatividade();
+      },
+      aoProgresso: (texto) => {
+        ultimaTranscricaoRef.current = texto;
+        setTranscricaoAoVivo(texto);
+        renovarTimerInatividade();
+      },
+      aoConcluir: (textoFinal) => {
+        if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
+        setOuvindoVoz(false);
+        sessaoVozRef.current = null;
+        const texto = (textoFinal || ultimaTranscricaoRef.current || '').trim();
+        if (texto) {
+          setTranscricaoAoVivo(texto);
+          processarComandoVoz(texto);
+        } else {
+          tratarComandoNaoEntendido();
+        }
+      },
+      aoErro: (erro) => {
+        if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
+        setOuvindoVoz(false);
+        sessaoVozRef.current = null;
+        setMensagemVoz(erro);
+        setTimeout(() => setMensagemVoz(null), 4000);
+      },
+    });
+
+    sessaoVozRef.current = sessao;
+  };
+
+  // 3. INICIALIZAÇÃO AUTOMÁTICA POR PADRÃO
+  useEffect(() => {
+    // Inicia escuta automática logo ao carregar
+    const timerAuto = setTimeout(() => {
+      iniciarEscuta();
+    }, 1200);
+
+    // Se o navegador exigir interação prévia do usuário, ativa no primeiro toque/clique
+    const handlePrimeiraInteracao = () => {
+      if (!sessaoVozRef.current || !sessaoVozRef.current.estaGravando()) {
+        iniciarEscuta();
+      }
+      window.removeEventListener('pointerdown', handlePrimeiraInteracao);
+    };
+    window.addEventListener('pointerdown', handlePrimeiraInteracao);
+
+    return () => {
+      clearTimeout(timerAuto);
+      window.removeEventListener('pointerdown', handlePrimeiraInteracao);
+      if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
+      if (sessaoVozRef.current) sessaoVozRef.current.parar();
+    };
+  }, []);
 
   // Atalhos de teclado globais (Alt + 1..5, Alt + V, Alt + L, Alt + C)
   useEffect(() => {
@@ -216,8 +368,9 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
       aoMudarModoVisual('padrao');
       falarTexto('Modo visual padrão restaurado.');
     } else {
-      // Se não for um comando direto de menu, tenta ir para Macrorregiões ou Painel com aviso
-      falarTexto(`Comando "${comandoBruto}" recebido. Diga mapa, fila, multas, receitas ou simulador.`);
+      // Se não compreendeu o comando, aciona repetição inteligente
+      tratarComandoNaoEntendido(comandoBruto);
+      return;
     }
 
     setTimeout(() => {
@@ -228,56 +381,15 @@ export const AcessibilidadeBar: React.FC<AcessibilidadeBarProps> = ({
 
   const alternarMicrofone = () => {
     if (ouvindoVoz && sessaoVozRef.current) {
+      if (timerInatividadeRef.current) clearTimeout(timerInatividadeRef.current);
       sessaoVozRef.current.parar();
       sessaoVozRef.current = null;
       setOuvindoVoz(false);
       return;
     }
-
-    const sessao = iniciarCapturaVozUniversal({
-      aoIniciar: () => {
-        setOuvindoVoz(true);
-        setTranscricaoAoVivo('');
-        setMensagemVoz('Ouvindo comando de voz... Fale para onde deseja navegar.');
-      },
-      aoProgresso: (texto) => {
-        setTranscricaoAoVivo(texto);
-      },
-      aoConcluir: (textoFinal) => {
-        setOuvindoVoz(false);
-        sessaoVozRef.current = null;
-        if (textoFinal && textoFinal.trim()) {
-          setTranscricaoAoVivo(textoFinal);
-          processarComandoVoz(textoFinal.trim());
-        } else {
-          setMensagemVoz('Nenhum comando identificado. Tente novamente.');
-          setTimeout(() => setMensagemVoz(null), 3000);
-        }
-      },
-      aoErro: (erro) => {
-        setOuvindoVoz(false);
-        sessaoVozRef.current = null;
-        setMensagemVoz(erro);
-        setTimeout(() => setMensagemVoz(null), 4000);
-      },
-    });
-
-    sessaoVozRef.current = sessao;
+    iniciarEscuta();
   };
 
-  const falarTexto = (texto: string) => {
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(texto);
-    utterance.lang = 'pt-BR';
-    utterance.rate = 1.05;
-    utterance.onstart = () => setFalando(true);
-    utterance.onend = () => setFalando(false);
-    utterance.onerror = () => setFalando(false);
-
-    window.speechSynthesis.speak(utterance);
-  };
 
   const lerConteudoTela = () => {
     let texto = '';
