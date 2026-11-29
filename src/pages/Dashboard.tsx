@@ -19,12 +19,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
 }) => {
   const [indicadores, setIndicadores] = useState<(IndicadoresDashboard & Record<string, any>) | null>(null);
   const [parecerIA, setParecerIA] = useState<any>(null);
+  const [metricasRegionais, setMetricasRegionais] = useState<any>(null);
 
   const carregarDados = async () => {
-    const ind = await ApiService.obterIndicadores();
+    const [ind, par, reg] = await Promise.all([
+      ApiService.obterIndicadores(),
+      ApiService.obterParecerExecutivoIA('DASHBOARD'),
+      ApiService.obterMacrorregioes(),
+    ]);
     setIndicadores(ind);
-    const par = await ApiService.obterParecerExecutivoIA('DASHBOARD');
     setParecerIA(par);
+    setMetricasRegionais(reg);
   };
 
   useEffect(() => {
@@ -139,6 +144,102 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
         )}
       </div>
+
+      {/* Demonstrativo das Macrorregiões Fiscais (Médias e Totais) */}
+      {metricasRegionais?.regioes && (
+        <div className="bg-white border border-neutral-300 rounded overflow-hidden shadow-sm">
+          <div className="px-5 py-3.5 bg-neutral-100 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="w-2 h-2 rounded-full bg-[#7f1d1d]" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+                  Inteligência Territorial • Censo IBGE & Planta Genérica de Valores (PGV)
+                </span>
+              </div>
+              <h3 className="text-sm font-bold text-neutral-950">
+                Médias e Totais por Região de Palmas (Base: 182.808 Imóveis)
+              </h3>
+            </div>
+            {aoAbrirAba && (
+              <button
+                onClick={() => aoAbrirAba('macrorregioes')}
+                className="text-xs font-bold text-[#7f1d1d] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <span>Ver Mapa & Análise Completa</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x border-b border-neutral-200 divide-neutral-200">
+            {metricasRegionais.regioes.slice(0, 3).map((reg: any) => (
+              <div key={reg.codigo} className="p-4 hover:bg-neutral-50 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-bold text-xs text-neutral-900 flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: reg.cor }} />
+                    {reg.nome}
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 bg-neutral-100 border border-neutral-200 text-neutral-700 rounded">
+                    {reg.participacao_divida_pct}% do débito
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-neutral-100 text-xs">
+                  <div>
+                    <span className="text-[10px] text-neutral-500 block">Venal Médio</span>
+                    <span className="font-mono font-bold text-neutral-900">
+                      {reg.media_valor_venal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-neutral-500 block">Dívida Média</span>
+                    <span className="font-mono font-bold text-[#7f1d1d]">
+                      {reg.media_divida.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-neutral-500 flex justify-between items-center">
+                  <span>{reg.total_imoveis.toLocaleString('pt-BR')} imóveis</span>
+                  <span className="font-semibold text-neutral-800">Renda: R$ {reg.renda_media_ibge}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200">
+            {metricasRegionais.regioes.slice(3, 6).map((reg: any) => (
+              <div key={reg.codigo} className="p-4 hover:bg-neutral-50 transition-colors">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-bold text-xs text-neutral-900 flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: reg.cor }} />
+                    {reg.nome}
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 bg-neutral-100 border border-neutral-200 text-neutral-700 rounded">
+                    {reg.participacao_divida_pct}% do débito
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-neutral-100 text-xs">
+                  <div>
+                    <span className="text-[10px] text-neutral-500 block">Venal Médio</span>
+                    <span className="font-mono font-bold text-neutral-900">
+                      {reg.media_valor_venal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-neutral-500 block">Dívida Média</span>
+                    <span className="font-mono font-bold text-[#7f1d1d]">
+                      {reg.media_divida.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-neutral-500 flex justify-between items-center">
+                  <span>{reg.total_imoveis.toLocaleString('pt-BR')} imóveis</span>
+                  <span className="font-semibold text-neutral-800">Renda: R$ {reg.renda_media_ibge}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Resumo da Fila Prioritária de Cobrança */}
       <div className="bg-white border border-neutral-300 rounded overflow-hidden">

@@ -41,6 +41,7 @@ export const MacrorregioesView: React.FC = () => {
   const [modoAtivo, setModoAtivo] = useState<ModoNavegacao>('mapa_calor');
   const [carregando, setCarregando] = useState(false);
   const [dadosProjecoes, setDadosProjecoes] = useState<any>(null);
+  const [metricasRegionais, setMetricasRegionais] = useState<any>(null);
   const [anoSelecionado, setAnoSelecionado] = useState<number>(2026);
 
   // Estados do Chatbot IA
@@ -160,8 +161,12 @@ export const MacrorregioesView: React.FC = () => {
   const carregarDadosCompletos = async () => {
     setCarregando(true);
     try {
-      const resp = await ApiService.obterProjecoesFuturasESolucao();
-      setDadosProjecoes(resp);
+      const [respProj, respRegioes] = await Promise.all([
+        ApiService.obterProjecoesFuturasESolucao(),
+        ApiService.obterMacrorregioes(),
+      ]);
+      setDadosProjecoes(respProj);
+      setMetricasRegionais(respRegioes);
     } catch (err) {
       console.error('Falha ao carregar dados territoriais e projeções:', err);
     } finally {
@@ -314,6 +319,7 @@ export const MacrorregioesView: React.FC = () => {
       {modoAtivo === 'mapa_calor' && (
         <div className="space-y-4">
           <MapaPalmasReal
+            regioesCalculadas={metricasRegionais?.regioes}
             aoAbrirChatbot={(regiaoNome) => {
               handleEnviarMensagem(`Qual a estratégia recomendada pela IA para a região ${regiaoNome}?`);
               setModoAtivo('chat_ia');
@@ -516,10 +522,180 @@ export const MacrorregioesView: React.FC = () => {
       )}
 
             {/* =========================================================================
-          FERRAMENTA 3: CARDS DE IMÓVEIS & INDICADORES FAZENDÁRIOS COM PAGINAÇÃO
+          FERRAMENTA 3: PAINEL REGIONAL (MÉDIAS E TOTAIS) & CARDS ANALÍTICOS
       ========================================================================= */}
       {modoAtivo === 'console_dados' && (
-        <div className="space-y-4">
+        <div className="space-y-6">
+          {/* 1. Cards de Médias e Totais Consolidados de Palmas (182.808 Imóveis) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-4 bg-white border border-neutral-300 border-t-4 border-t-[#7f1d1d] rounded shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+                Valor Venal Médio (Palmas)
+              </span>
+              <div className="text-xl font-bold font-mono text-neutral-900 mt-1">
+                {(metricasRegionais?.media_venal_municipio ?? 490653.24).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })}
+              </div>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                Total imobiliário: {((metricasRegionais?.total_venal_municipio ?? 89695337600) / 1e9).toFixed(2)} bilhões de reais
+              </p>
+            </div>
+
+            <div className="p-4 bg-white border border-neutral-300 border-t-4 border-t-neutral-900 rounded shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+                Dívida Ativa Média / Imóvel
+              </span>
+              <div className="text-xl font-bold font-mono text-neutral-900 mt-1">
+                {(metricasRegionais?.media_divida_municipio ?? 8359.36).toLocaleString('pt-BR', {
+                  style: 'currency',
+                  currency: 'BRL',
+                })}
+              </div>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                Estoque consolidado: {((metricasRegionais?.total_divida_municipio ?? 1528157649.48) / 1e9).toFixed(2)} bilhões de reais
+              </p>
+            </div>
+
+            <div className="p-4 bg-white border border-neutral-300 border-t-4 border-t-amber-600 rounded shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+                Maior Concentração de Débito
+              </span>
+              <div className="text-xl font-bold font-mono text-[#7f1d1d] mt-1">
+                Plano Diretor Sul
+              </div>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                Concentra 49,34% de todo o valor em aberto da capital
+              </p>
+            </div>
+
+            <div className="p-4 bg-white border border-neutral-300 border-t-4 border-t-emerald-700 rounded shadow-sm">
+              <span className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider">
+                Prioridade de Proteção Social
+              </span>
+              <div className="text-xl font-bold font-mono text-emerald-800 mt-1">
+                Região Sul (Taquaralto)
+              </div>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                Renda média R$ 1.850 • Foco no IPTU Social (Lei 1.954)
+              </p>
+            </div>
+          </div>
+
+          {/* 2. Tabela Comparativa Analítica das Macrorregiões Fiscais */}
+          {metricasRegionais?.regioes && (
+            <div className="bg-white border border-neutral-300 rounded shadow-sm overflow-hidden">
+              <div className="px-5 py-3.5 bg-neutral-100 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-neutral-900">
+                    Demonstrativo Oficial de Médias e Totais por Região de Palmas
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Mapeamento integral das macrorregiões sobre a base de 182.808 imóveis e títulos tributários.
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono font-bold bg-neutral-900 text-amber-300 px-2.5 py-1 rounded">
+                  182.808 Imóveis Auditados
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-neutral-50 text-neutral-700 uppercase border-b border-neutral-200">
+                    <tr>
+                      <th className="px-4 py-3 font-bold">Macrorregião</th>
+                      <th className="px-4 py-3 font-bold text-right">Imóveis (% Total)</th>
+                      <th className="px-4 py-3 font-bold text-right">Valor Venal Médio</th>
+                      <th className="px-4 py-3 font-bold text-right">Valor Venal Total</th>
+                      <th className="px-4 py-3 font-bold text-right">Dívida Média</th>
+                      <th className="px-4 py-3 font-bold text-right">Dívida Total (% Estoque)</th>
+                      <th className="px-4 py-3 font-bold text-center">Renda IBGE</th>
+                      <th className="px-4 py-3 font-bold text-center">Vulnerabilidade</th>
+                      <th className="px-4 py-3 font-bold text-center">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200">
+                    {metricasRegionais.regioes.map((reg: any) => (
+                      <tr key={reg.codigo} className="hover:bg-neutral-50 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: reg.cor }}
+                            />
+                            <div>
+                              <div className="font-bold text-neutral-900">{reg.nome}</div>
+                              <div className="text-[10px] text-neutral-500">{reg.perfil_economico}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-semibold text-neutral-800">
+                          {reg.total_imoveis.toLocaleString('pt-BR')}
+                          <span className="text-[10px] text-neutral-500 block">
+                            {reg.participacao_imoveis_pct}% de Palmas
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-neutral-900">
+                          {reg.media_valor_venal.toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                            maximumFractionDigits: 0,
+                          })}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-neutral-700">
+                          {(reg.total_valor_venal / 1e9).toFixed(2)} bi
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-[#7f1d1d]">
+                          {reg.media_divida.toLocaleString('pt-BR', {
+                            style: 'currency',
+                            currency: 'BRL',
+                          })}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-neutral-950">
+                          {(reg.total_divida / 1e6).toFixed(1)}M
+                          <span className="text-[10px] text-[#7f1d1d] block font-semibold">
+                            {reg.participacao_divida_pct}% do total
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center font-mono text-neutral-700">
+                          R$ {reg.renda_media_ibge.toFixed(0)}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              reg.vulnerabilidade === 'ALTA'
+                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                : reg.vulnerabilidade === 'MEDIA_ALTA'
+                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                : reg.vulnerabilidade === 'MEDIA'
+                                ? 'bg-blue-100 text-blue-800 border border-blue-300'
+                                : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            }`}
+                          >
+                            {reg.vulnerabilidade}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            onClick={() => {
+                              handleEnviarMensagem(`Qual a estratégia tributária e de cobrança para ${reg.nome}?`);
+                              setModoAtivo('chat_ia');
+                            }}
+                            className="px-2.5 py-1 bg-neutral-900 hover:bg-[#7f1d1d] text-white rounded text-[10px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Auditar IA
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 3. Cards Individuais com Filtros e Paginação */}
           <CardsImoveisAnalitico
             registros={registrosAmostra}
             aoConsultarNoChatbot={(pergunta) => {

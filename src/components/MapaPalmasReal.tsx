@@ -189,20 +189,58 @@ interface Props {
   regiaoSelecionadaId?: string;
   aoSelecionarRegiao?: (regiao: CoordenadaRegiao) => void;
   aoAbrirChatbot?: (regiaoNome: string) => void;
+  regioesCalculadas?: any[];
 }
 
 export const MapaPalmasReal: React.FC<Props> = ({
   regiaoSelecionadaId,
   aoSelecionarRegiao,
   aoAbrirChatbot,
+  regioesCalculadas,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapaInstanceRef = useRef<L.Map | null>(null);
   const camadaPoligonosRef = useRef<L.FeatureGroup | null>(null);
   const camadaCirculosRef = useRef<L.FeatureGroup | null>(null);
 
+  const dadosRegioes = React.useMemo<CoordenadaRegiao[]>(() => {
+    if (!regioesCalculadas || regioesCalculadas.length === 0) return DADOS_REGIOES_PALMAS;
+
+    return DADOS_REGIOES_PALMAS.map((base) => {
+      const calc = regioesCalculadas.find((c: any) => {
+        if (base.codigo === 'PLANO_DIRETOR_SUL' && c.codigo === 'PLANO_DIRETOR_SUL') return true;
+        if (base.codigo === 'PLANO_DIRETOR_NORTE' && c.codigo === 'PLANO_DIRETOR_NORTE') return true;
+        if (base.codigo === 'ORLA_14_GRACIOSA' && c.codigo === 'PLANO_DIRETOR_SUL') return true;
+        if (base.codigo === 'DISTRITO_INDUSTRIAL' && c.codigo === 'DISTRITO_INDUSTRIAL') return true;
+        if (base.codigo === 'EXPANSAO_SUL_TAQUARI' && c.codigo === 'EXPANSAO_SUL') return true;
+        if (base.codigo === 'JARDINS_AURENY' && c.codigo === 'REGIAO_SUL_TAQUARALTO') return true;
+        if (base.codigo === 'TAQUARALTO' && c.codigo === 'REGIAO_SUL_TAQUARALTO') return true;
+        return c.codigo === base.codigo;
+      });
+
+      if (!calc) return base;
+
+      return {
+        ...base,
+        debitoConcentrado: Number(calc.total_divida ?? base.debitoConcentrado),
+        inadimplentes: Number(calc.total_titulos_divida ?? calc.total_imoveis ?? base.inadimplentes),
+        valorVenalMedio: Number(calc.media_valor_venal ?? base.valorVenalMedio),
+        razaoDividaVenalPct: Number(calc.razao_divida_venal_pct ?? base.razaoDividaVenalPct),
+        rendaIBGE: Number(calc.renda_media_ibge ?? base.rendaIBGE),
+        diretrizIA: calc.diretriz_ia || base.diretrizIA,
+      };
+    });
+  }, [regioesCalculadas]);
+
   const [regiaoAtiva, setRegiaoAtiva] = useState<CoordenadaRegiao>(DADOS_REGIOES_PALMAS[0]);
   const [mostrarCirculosCalor, setMostrarCirculosCalor] = useState<boolean>(true);
+
+  // Sincroniza regiaoAtiva com dados atualizados
+  useEffect(() => {
+    if (dadosRegioes.length > 0) {
+      setRegiaoAtiva((prev) => dadosRegioes.find((r) => r.codigo === prev.codigo) || dadosRegioes[0]);
+    }
+  }, [dadosRegioes]);
 
   // Inicialização do Mapa Leaflet com OpenStreetMap / CartoDB
   useEffect(() => {
@@ -243,8 +281,22 @@ export const MapaPalmasReal: React.FC<Props> = ({
     };
     window.addEventListener('resize', handleResize);
 
-    // Renderiza cada região
-    DADOS_REGIOES_PALMAS.forEach((reg) => {
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('resize', handleResize);
+      mapa.remove();
+      mapaInstanceRef.current = null;
+    };
+  }, []);
+
+  // Redesenha as camadas territoriais sempre que dadosRegioes mudar
+  useEffect(() => {
+    if (!camadaPoligonosRef.current || !camadaCirculosRef.current || !mapaInstanceRef.current) return;
+    camadaPoligonosRef.current.clearLayers();
+    camadaCirculosRef.current.clearLayers();
+
+    dadosRegioes.forEach((reg) => {
       // 1. Círculo de calor com raio geográfico real
       const circulo = L.circle(reg.centro, {
         radius: reg.raioMetros,
@@ -281,7 +333,7 @@ export const MapaPalmasReal: React.FC<Props> = ({
       const aoClicarRegiao = () => {
         setRegiaoAtiva(reg);
         aoSelecionarRegiao?.(reg);
-        mapa.flyTo(reg.centro, 12, { duration: 0.8 });
+        mapaInstanceRef.current?.flyTo(reg.centro, 12, { duration: 0.8 });
       };
 
       poligono.on('click', aoClicarRegiao);
@@ -293,19 +345,11 @@ export const MapaPalmasReal: React.FC<Props> = ({
         { sticky: true }
       );
 
-      grupoPoligonos.addLayer(poligono);
-      grupoPoligonos.addLayer(marcador);
-      grupoCirculos.addLayer(circulo);
+      camadaPoligonosRef.current?.addLayer(poligono);
+      camadaPoligonosRef.current?.addLayer(marcador);
+      camadaCirculosRef.current?.addLayer(circulo);
     });
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      window.removeEventListener('resize', handleResize);
-      mapa.remove();
-      mapaInstanceRef.current = null;
-    };
-  }, []);
+  }, [dadosRegioes]);
 
   // Atualiza destaque quando regiaoSelecionadaId mudar externamente
   useEffect(() => {

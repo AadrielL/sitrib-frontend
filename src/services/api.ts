@@ -266,6 +266,21 @@ export class ApiService {
     }
   }
 
+  // 4.1 Métricas e Médias das Macrorregiões de Palmas
+  static async obterMacrorregioes(): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/dashboard/macrorregioes`, {
+        headers: ApiService.obterHeaders(),
+      });
+      if (response.ok) {
+        return await response.json();
+      }
+      throw new Error('Status erro');
+    } catch {
+      return null;
+    }
+  }
+
   // 5. Fila de Cobrança Max-Heap
   static async listarFilaCobranca(filtros?: FiltrosFilaCobranca): Promise<ItemFilaCobranca[]> {
     try {
