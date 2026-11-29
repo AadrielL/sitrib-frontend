@@ -688,6 +688,21 @@ export class ApiService {
     }
   }
 
+  static async analisarDocumentoPdf(
+    conteudo_base64: string,
+    nome_arquivo: string = 'documento_fiscal.pdf',
+    texto_extraido?: string
+  ): Promise<any> {
+    const response = await fetch(`${ENDPOINTS_REGISTRY.IA_PREDICAO_API}/agentes/analisar-documento-pdf`, {
+      method: 'POST',
+      headers: ApiService.obterHeaders(),
+      body: JSON.stringify({ conteudo_base64, nome_arquivo, texto_extraido }),
+    });
+    if (response.ok) return await response.json();
+    const erro = await response.json().catch(() => ({}));
+    throw new Error(erro.detail || 'Falha ao analisar documento PDF.');
+  }
+
   static async executarFerramentaAgente(
     id_agente: string,
     ferramenta: string,

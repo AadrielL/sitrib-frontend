@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bot,
   Play,
@@ -11,6 +11,10 @@ import {
   TrendingUp,
   AlertTriangle,
   Code,
+  UploadCloud,
+  FileSearch,
+  CheckCheck,
+  FileCheck2,
 } from 'lucide-react';
 import { ApiService } from '../services/api';
 import type { AgenteMicrosservicoInfo } from '../types/tributario';
@@ -77,6 +81,82 @@ export const AgentesView: React.FC = () => {
   const [executando, setExecutando] = useState(false);
   const [resultado, setResultado] = useState<any>(null);
   const [mostrarJsonTecnico, setMostrarJsonTecnico] = useState(false);
+
+  // Aba ativa na visão: Procedimentos dos Agentes vs. Leitor de PDF Fiscal
+  const [abaVisao, setAbaVisao] = useState<'procedimentos' | 'leitor_pdf'>('procedimentos');
+  const [analisandoPdf, setAnalisandoPdf] = useState(false);
+  const [resultadoPdf, setResultadoPdf] = useState<any>(null);
+  const [nomeArquivoPdf, setNomeArquivoPdf] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setNomeArquivoPdf(file.name);
+    setAnalisandoPdf(true);
+    setResultadoPdf(null);
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = (reader.result as string).split(',')[1];
+        try {
+          const resp = await ApiService.analisarDocumentoPdf(base64, file.name);
+          setResultadoPdf(resp);
+        } catch (err: any) {
+          setResultadoPdf({
+            sucesso: false,
+            erro: err?.message || 'Falha na análise do PDF.',
+          });
+        } finally {
+          setAnalisandoPdf(false);
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      setAnalisandoPdf(false);
+    }
+  };
+
+  const handleSimularExemploPdf = async (tipo: 'iptu' | 'cda') => {
+    setAnalisandoPdf(true);
+    setResultadoPdf(null);
+    setNomeArquivoPdf(
+      tipo === 'iptu' ? 'Notificacao_Lancamento_IPTU_2025_Palmas.pdf' : 'Certidao_Divida_Ativa_CDA_04921_SEFIN.pdf'
+    );
+
+    const textoExemplo =
+      tipo === 'iptu'
+        ? `PREFEITURA MUNICIPAL DE PALMAS - SECRETARIA MUNICIPAL DE FINANÇAS
+NOTIFICAÇÃO DE LANÇAMENTO DO IMPOSTO PREDIAL E TERRITORIAL URBANO - IPTU
+Exercício Fiscal: 2025 | Inscrição Imobiliária (CCI): 01.04.08.012-001
+Contribuinte: JOAO SILVA PEREIRA (CPF Mascarado: ***.842.119-**)
+Endereço: Quadra ARSE 14 (104 Sul), Alameda 04, Lote 12 - Palmas/TO
+Valor Venal do Terreno: R$ 180.000,00 | Valor Venal da Construção: R$ 145.000,00 | Valor Venal Total: R$ 325.000,00
+IPTU Lançado: R$ 1.850,00 | Taxa de Coleta de Lixo: R$ 180,00
+Vencimento Cota Única (com 10% de desconto): 15/03/2025. Parcela em aberto com encargos de 2024 acumulados.`
+        : `ESTADO DO TOCANTINS - MUNICÍPIO DE PALMAS - PROCURADORIA FISCAL
+CERTIDÃO DE DÍVIDA ATIVA (CDA) Nº 04921/2024
+Processo Administrativo Fiscal: 2024/SEFIN/008412
+Devedor Principal: CARLOS EDUARDO DE OLIVEIRA (CPF Mascarado: ***.319.450-**)
+Inscrição Imobiliária: 02.08.12.004 - Bairro: Taquaralto (Região Sul)
+Natureza do Crédito: IPTU e Taxas Municipais (Exercícios 2021, 2022, 2023)
+Valor Principal Inscrito: R$ 3.820,00 | Multa Moratória: R$ 764,00 | Juros Moratórios: R$ 980,00
+Total Consolidado da Dívida: R$ 5.564,00
+Fundamento Legal: Lei Complementar Municipal 285/2013 (Código Tributário Municipal) e Art. 2º da Lei Federal 6.830/80.`;
+
+    try {
+      const resp = await ApiService.analisarDocumentoPdf('', nomeArquivoPdf, textoExemplo);
+      setResultadoPdf(resp);
+    } catch (err: any) {
+      setResultadoPdf({
+        sucesso: false,
+        erro: err?.message || 'Falha ao processar simulação.',
+      });
+    } finally {
+      setAnalisandoPdf(false);
+    }
+  };
 
   const carregarAgentes = async () => {
     setCarregando(true);
@@ -174,7 +254,40 @@ export const AgentesView: React.FC = () => {
         </button>
       </div>
 
-      {/* Grade de Seleção dos Agentes Especializados */}
+      {/* Navegador de Modo: Procedimentos dos 4 Agentes vs. Leitor de PDF Fiscal */}
+      <div className="flex items-center gap-2 border-b border-neutral-200">
+        <button
+          onClick={() => setAbaVisao('procedimentos')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-xs font-bold transition-all cursor-pointer ${
+            abaVisao === 'procedimentos'
+              ? 'bg-neutral-900 text-white shadow'
+              : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Procedimentos dos 4 Agentes Especialistas</span>
+        </button>
+
+        <button
+          onClick={() => setAbaVisao('leitor_pdf')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-xs font-bold transition-all cursor-pointer ${
+            abaVisao === 'leitor_pdf'
+              ? 'bg-[#7f1d1d] text-white shadow'
+              : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
+          }`}
+        >
+          <FileSearch className="w-4 h-4" />
+          <span>Auditoria de Documentos & Leitor de PDF (IA)</span>
+          <span className="px-1.5 py-0.5 text-[9px] bg-amber-400 text-neutral-900 rounded font-bold uppercase">
+            Novo
+          </span>
+        </button>
+      </div>
+
+      {/* Visão 1: Catálogo e Procedimentos dos 4 Agentes */}
+      {abaVisao === 'procedimentos' && (
+        <div className="space-y-6">
+          {/* Grade de Seleção dos Agentes Especializados */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         {agentes.map((ag) => {
           const selecionado = agenteSelecionado?.id_agente === ag.id_agente;
@@ -628,6 +741,218 @@ export const AgentesView: React.FC = () => {
               <span>Isolamento estrito: Agentes de IA são consultivos (Art. 142 CTN).</span>
               <span className="font-mono text-[10px]">WCAG AAA</span>
             </div>
+          </div>
+        </div>
+      )}
+        </div>
+      )}
+
+      {/* Visão 2: Leitor & Auditor de Documentos PDF com Inteligência Artificial */}
+      {abaVisao === 'leitor_pdf' && (
+        <div className="space-y-6">
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-200 pb-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <FileSearch className="w-4 h-4 text-[#7f1d1d]" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+                    Auditoria Documental Multimodal • OCR & IA Generativa
+                  </span>
+                </div>
+                <h2 className="text-lg font-bold text-neutral-900">
+                  Leitor de Carnês de IPTU, Certidões de Dívida Ativa (CDA) e DAMs
+                </h2>
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Faça upload de qualquer documento fiscal em PDF para extração automática de dados cadastrais, auditoria de encargos e emissão do Aval Técnico fundamentado.
+                </p>
+              </div>
+
+              {/* Botões Rápidos de Simulação para Teste Instantâneo */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-neutral-500">Testar com exemplos:</span>
+                <button
+                  onClick={() => handleSimularExemploPdf('iptu')}
+                  disabled={analisandoPdf}
+                  className="px-3 py-1.5 text-xs font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded border border-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Notificação IPTU 2025
+                </button>
+                <button
+                  onClick={() => handleSimularExemploPdf('cda')}
+                  disabled={analisandoPdf}
+                  className="px-3 py-1.5 text-xs font-medium bg-neutral-100 hover:bg-neutral-200 text-neutral-800 rounded border border-neutral-300 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Certidão CDA Dívida Ativa
+                </button>
+              </div>
+            </div>
+
+            {/* Área de Upload / Arrastar Arquivo */}
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="border-2 border-dashed border-neutral-300 hover:border-[#7f1d1d] bg-neutral-50/70 hover:bg-neutral-50 rounded-xl p-8 text-center cursor-pointer transition-all space-y-3"
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={handleUploadPdf}
+              />
+              <div className="w-12 h-12 mx-auto rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-[#7f1d1d]">
+                <UploadCloud className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-neutral-900">
+                  Clique para selecionar ou arraste o documento PDF aqui
+                </p>
+                <p className="text-xs text-neutral-500 mt-1">
+                  Suporta Carnê de IPTU, Certidão de Dívida Ativa (CDA), Requerimentos e DAMs de Palmas (até 15MB)
+                </p>
+              </div>
+              {nomeArquivoPdf && (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-neutral-300 rounded-full text-xs font-medium text-neutral-800">
+                  <FileText className="w-3.5 h-3.5 text-[#7f1d1d]" />
+                  <span>Arquivo: {nomeArquivoPdf}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Estado de Carregamento */}
+            {analisandoPdf && (
+              <div className="py-12 text-center space-y-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                <RefreshCw className="w-7 h-7 animate-spin mx-auto text-[#7f1d1d]" />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-neutral-900">Processando documento fiscal com a IA...</p>
+                  <p className="text-xs text-neutral-500">
+                    Extraindo Inscrição Imobiliária (CCI), aplicando máscara LGPD e auditando conformidade com a LC 285/2013 de Palmas.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Resultado da Auditoria Documental */}
+            {resultadoPdf && !analisandoPdf && (
+              <div className="space-y-5 pt-2">
+                <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+                  <div className="flex items-center gap-2">
+                    <FileCheck2 className="w-5 h-5 text-emerald-600" />
+                    <span className="font-bold text-sm text-neutral-900">
+                      Resultado da Auditoria Documental da IA
+                    </span>
+                  </div>
+                  <span className="text-xs font-mono px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full font-semibold flex items-center gap-1">
+                    <CheckCheck className="w-3.5 h-3.5" /> Documento Auditado
+                  </span>
+                </div>
+
+                {/* Grid com Dados Cadastrais Extraídos */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
+                    <span className="text-[10px] font-bold uppercase text-neutral-500 block">Tipo do Documento</span>
+                    <strong className="text-xs text-neutral-900 mt-1 block">
+                      {resultadoPdf.tipo_documento || 'Documento Tributário'}
+                    </strong>
+                  </div>
+
+                  <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
+                    <span className="text-[10px] font-bold uppercase text-neutral-500 block">Inscrição CCI / Imóvel</span>
+                    <strong className="text-xs font-mono text-neutral-900 mt-1 block">
+                      {resultadoPdf.inscricao_imobiliaria_cci || 'Não identificado'}
+                    </strong>
+                  </div>
+
+                  <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
+                    <span className="text-[10px] font-bold uppercase text-neutral-500 block">Contribuinte (LGPD)</span>
+                    <strong className="text-xs text-neutral-900 mt-1 block truncate">
+                      {resultadoPdf.contribuinte_mascarado || 'Contribuinte Anonimizado'}
+                    </strong>
+                    <span className="text-[10px] text-neutral-500 font-mono block">
+                      {resultadoPdf.cpf_cnpj_mascarado || '***.***.***-**'}
+                    </span>
+                  </div>
+
+                  <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-lg">
+                    <span className="text-[10px] font-bold uppercase text-neutral-500 block">Tributo & Exercício</span>
+                    <strong className="text-xs text-neutral-900 mt-1 block">
+                      {resultadoPdf.tributo || 'IPTU'} ({resultadoPdf.exercicio || '2025'})
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Valores Auditados */}
+                {resultadoPdf.valores && (
+                  <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-neutral-700 block">
+                      Composição Financeira Auditada:
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div className="bg-white p-2.5 rounded border border-neutral-200">
+                        <span className="text-[10px] text-neutral-500 uppercase block">Principal</span>
+                        <strong className="font-mono text-neutral-900 text-sm">
+                          {(resultadoPdf.valores.principal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </strong>
+                      </div>
+                      <div className="bg-white p-2.5 rounded border border-neutral-200">
+                        <span className="text-[10px] text-neutral-500 uppercase block">Multa</span>
+                        <strong className="font-mono text-neutral-700 text-sm">
+                          {(resultadoPdf.valores.multa || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </strong>
+                      </div>
+                      <div className="bg-white p-2.5 rounded border border-neutral-200">
+                        <span className="text-[10px] text-neutral-500 uppercase block">Juros Moratórios</span>
+                        <strong className="font-mono text-neutral-700 text-sm">
+                          {(resultadoPdf.valores.juros || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </strong>
+                      </div>
+                      <div className="bg-white p-2.5 rounded border border-neutral-200">
+                        <span className="text-[10px] text-neutral-500 uppercase block">Total Consolidado</span>
+                        <strong className="font-mono text-[#7f1d1d] text-sm">
+                          {(resultadoPdf.valores.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Irregularidades Detectadas */}
+                {resultadoPdf.irregularidades_ou_anomalias && resultadoPdf.irregularidades_ou_anomalias.length > 0 && (
+                  <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg space-y-2 text-xs text-amber-950">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                      <AlertTriangle className="w-4 h-4 text-amber-700" />
+                      <span>Pontos de Atenção & Auditoria Fiscal:</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-1">
+                      {resultadoPdf.irregularidades_ou_anomalias.map((item: string, idx: number) => (
+                        <li key={idx} className="leading-relaxed">{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Aval Técnico do Auditor Fiscal (IA) */}
+                {resultadoPdf.aval_tecnico_auditor && (
+                  <div className="p-4 bg-white border-l-4 border-l-[#7f1d1d] border border-neutral-200 rounded-r-lg space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Shield className="w-4 h-4 text-[#7f1d1d]" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+                          Aval Técnico Fundamentado da IA (SEFIN Palmas)
+                        </span>
+                      </div>
+                      {resultadoPdf.acao_recomendada && (
+                        <span className="px-2.5 py-0.5 text-[10px] font-bold bg-[#7f1d1d] text-white rounded uppercase">
+                          {resultadoPdf.acao_recomendada.replace(/_/g, ' ')}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-neutral-800 leading-relaxed font-serif">
+                      {resultadoPdf.aval_tecnico_auditor}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
