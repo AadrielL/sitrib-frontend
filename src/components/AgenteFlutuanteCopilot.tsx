@@ -23,6 +23,23 @@ import { ApiService } from '../services/api';
 import { iniciarCapturaVozUniversal } from '../utils/gravadorVoz';
 import type { SessaoGravacao } from '../utils/gravadorVoz';
 
+interface IndicadorChat {
+  rotulo: string;
+  valor: string;
+  tipo?: string;
+  descricao?: string;
+}
+
+interface CardChat {
+  tipo: string;
+  titulo: string;
+  badge?: string;
+  destaque_rotulo?: string;
+  destaque_valor?: string;
+  itens?: Array<{ chave: string; valor: string }>;
+  parecer?: string;
+}
+
 interface MensagemCopilot {
   id: string;
   remetente: 'usuario' | 'ia';
@@ -34,6 +51,8 @@ interface MensagemCopilot {
     sucesso: boolean;
   };
   cicloReact?: any;
+  indicadores?: IndicadorChat[];
+  cards?: CardChat[];
 }
 
 interface Props {
@@ -268,6 +287,8 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
             }
           : undefined,
         cicloReact: resp.ciclo_react,
+        indicadores: resp.indicadores,
+        cards: resp.cards,
       };
 
       setMensagens((prev) => [...prev, novaMensagemIA]);
@@ -552,6 +573,64 @@ export const AgenteFlutuanteCopilot: React.FC<Props> = ({ abaAtiva, aoMudarAba }
                           />
                         ))}
                       </div>
+
+                      {/* INDICADORES EM BADGES */}
+                      {m.indicadores && m.indicadores.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-2">
+                          {m.indicadores.map((ind, iIdx) => (
+                            <div
+                              key={iIdx}
+                              className="px-2 py-1 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 rounded text-[10px] text-neutral-800 flex items-center gap-1 shadow-sm transition-all"
+                              title={ind.descricao}
+                            >
+                              <span className="text-neutral-500 font-medium">{ind.rotulo}:</span>
+                              <span className="font-bold text-neutral-900">{ind.valor}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* CARDS ANALÍTICOS */}
+                      {m.cards && m.cards.length > 0 && (
+                        <div className="space-y-2 pt-2">
+                          {m.cards.map((c, cIdx) => (
+                            <div
+                              key={cIdx}
+                              className="p-2.5 bg-neutral-50 border border-neutral-300 rounded-lg text-neutral-900 shadow-sm"
+                            >
+                              <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-1.5 mb-1.5">
+                                <span className="font-bold text-[11px] text-neutral-900">{c.titulo}</span>
+                                {c.badge && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-neutral-900 text-white">
+                                    {c.badge}
+                                  </span>
+                                )}
+                              </div>
+                              {c.destaque_valor && (
+                                <div className="mb-2 p-1.5 bg-white border border-neutral-200 rounded text-center">
+                                  <div className="text-[9px] text-neutral-500 uppercase tracking-wide font-medium">{c.destaque_rotulo || 'Valor'}</div>
+                                  <div className="text-sm font-bold text-neutral-900">{c.destaque_valor}</div>
+                                </div>
+                              )}
+                              {c.itens && c.itens.length > 0 && (
+                                <div className="space-y-1 text-[10px]">
+                                  {c.itens.map((it, itIdx) => (
+                                    <div key={itIdx} className="flex justify-between items-center text-neutral-700">
+                                      <span className="text-neutral-500">{it.chave}:</span>
+                                      <span className="font-semibold text-neutral-900">{it.valor}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              {c.parecer && (
+                                <div className="mt-2 pt-1.5 border-t border-neutral-200 text-[9px] text-neutral-600 italic">
+                                  {c.parecer}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className={`text-[9px] mt-1 text-right ${m.remetente === 'usuario' ? 'text-rose-200' : 'text-neutral-400'}`}>{m.hora}</div>
                     </div>
                   </div>

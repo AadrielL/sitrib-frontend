@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sidebar } from './components/Navbar';
+import { Sidebar, ITENS_MENU } from './components/Navbar';
 import type { AbaNavegacao } from './components/Navbar';
 import { AcessibilidadeBar } from './components/AcessibilidadeBar';
 import type { ModoVisual } from './components/AcessibilidadeBar';
@@ -17,12 +17,17 @@ import { AgenteFlutuanteCopilot } from './components/AgenteFlutuanteCopilot';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { ApiService } from './services/api';
 import type { ItemFilaCobranca, UsuarioLogado } from './types/tributario';
-import { WifiOff, LogOut } from 'lucide-react';
+import { WifiOff, LogOut, Menu } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [usuario, setUsuario] = useState<UsuarioLogado | null>(() => ApiService.obterUsuarioSalvo());
   const [abaAtiva, setAbaAtiva] = useState<AbaNavegacao>('painel');
-  const [sidebarAberta, setSidebarAberta] = useState<boolean>(true);
+  const [sidebarAberta, setSidebarAberta] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth >= 768;
+    }
+    return false;
+  });
   const [fila, setFila] = useState<ItemFilaCobranca[]>([]);
   const [cpfParaConsulta, setCpfParaConsulta] = useState<string>('');
   const [offlineAtivo, setOfflineAtivo] = useState<boolean>(false);
@@ -142,26 +147,38 @@ export const App: React.FC = () => {
             )}
 
             {/* Barra de Status e Atalho Rápido de Sessão */}
-            <header className="bg-white border-b border-neutral-200 px-6 py-2.5 flex items-center justify-between text-xs shrink-0">
+            <header className="bg-white border-b border-neutral-200 px-3 sm:px-6 py-2.5 flex items-center justify-between text-xs shrink-0">
               <div className="flex items-center gap-2 text-neutral-600">
-                <span className="font-semibold text-neutral-900 capitalize tracking-wide">{abaAtiva}</span>
-                <span>•</span>
-                <span className="text-neutral-500">
+                {/* Botão Hambúrguer Mobile para abrir a gaveta com 1 toque */}
+                <button
+                  onClick={() => setSidebarAberta((prev) => !prev)}
+                  className="md:hidden p-1.5 -ml-1 text-neutral-700 hover:bg-neutral-100 rounded-lg flex items-center justify-center focus:outline-none cursor-pointer"
+                  aria-label="Abrir menu de navegação"
+                  title="Abrir menu lateral"
+                >
+                  <Menu className="w-5 h-5 text-neutral-800" />
+                </button>
+                <span className="font-bold text-neutral-900 tracking-wide text-xs sm:text-sm">
+                  {ITENS_MENU.find((i) => i.id === abaAtiva)?.titulo || abaAtiva}
+                </span>
+                <span className="hidden sm:inline">•</span>
+                <span className="text-neutral-500 hidden sm:inline">
                   Sessão ativa: <strong className="text-neutral-800">{usuario.nome}</strong> ({usuario.perfil})
                 </span>
               </div>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 px-3 py-1 bg-neutral-100 hover:bg-red-50 text-neutral-700 hover:text-red-700 border border-neutral-300 hover:border-red-300 rounded-md font-medium transition cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-neutral-100 hover:bg-red-50 text-neutral-700 hover:text-red-700 border border-neutral-300 hover:border-red-300 rounded-md font-medium transition cursor-pointer text-[11px] sm:text-xs"
                 title="Voltar à tela de Login / Trocar Perfil"
               >
                 <LogOut className="w-3.5 h-3.5 text-red-600" />
-                <span>Voltar ao Login</span>
+                <span className="hidden sm:inline">Voltar ao Login</span>
+                <span className="sm:hidden">Sair</span>
               </button>
             </header>
 
             {/* Conteúdo Centralizado da Ferramenta Selecionada */}
-            <main className="flex-1 p-6 md:p-8">
+            <main className="flex-1 p-3 sm:p-5 md:p-8">
               {abaAtiva === 'painel' && (
                 <Dashboard
                   fila={fila}

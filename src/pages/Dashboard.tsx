@@ -39,73 +39,73 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="space-y-6">
       {/* Cabeçalho Institucional — Área: Auditoria (Vinho) */}
-      <div className="border-b-2 border-[#7f1d1d] pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="border-b-2 border-[#7f1d1d] pb-3 sm:pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#7f1d1d]">
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-[#7f1d1d]">
             Área de Auditoria Fiscal • SEFIN Palmas
           </span>
-          <h2 className="text-xl font-bold text-neutral-950 mt-0.5">
+          <h2 className="text-lg sm:text-xl font-bold text-neutral-950 mt-0.5">
             Painel Geral de Arrecadação e Fiscalização
           </h2>
-          <p className="text-xs text-neutral-500">
+          <p className="text-[11px] sm:text-xs text-neutral-500 line-clamp-2 sm:line-clamp-none">
             Visão consolidada do estoque da Dívida Ativa, Arrecadação Municipal Oficial e indicadores socioeconômicos de Palmas.
           </p>
         </div>
       </div>
 
       {/* Métricas Sóbrias (Fundo Branco, Borda Cinza e Destaque Vinho/Preto) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4 border border-neutral-300 border-t-4 border-t-[#7f1d1d] rounded">
-          <div className="text-[11px] font-bold uppercase text-neutral-500">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-3.5 sm:p-4 border border-neutral-300 border-t-4 border-t-[#7f1d1d] rounded shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase text-neutral-500">
             Dívida Ativa Registrada
           </div>
-          <div className="text-xl font-bold font-mono text-neutral-950 mt-1">
+          <div className="text-lg sm:text-xl font-bold font-mono text-neutral-950 mt-1 break-words">
             {(indicadores?.total_divida_ativa ?? 1084481.25).toLocaleString('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             })}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1">
+          <div className="text-[10px] sm:text-[11px] text-neutral-500 mt-1">
             {indicadores?.contribuintes_inadimplentes ?? fila.length} contribuintes •{' '}
             {indicadores?.total_processos_ajuizados ?? 7} execuções
           </div>
         </div>
 
-        <div className="bg-white p-4 border border-neutral-300 border-t-4 border-t-neutral-900 rounded">
-          <div className="text-[11px] font-bold uppercase text-neutral-500">
+        <div className="bg-white p-3.5 sm:p-4 border border-neutral-300 border-t-4 border-t-neutral-900 rounded shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase text-neutral-500">
             Arrecadação Municipal Oficial
           </div>
-          <div className="text-xl font-bold font-mono text-neutral-950 mt-1">
+          <div className="text-lg sm:text-xl font-bold font-mono text-neutral-950 mt-1 break-words">
             {(indicadores?.total_arrecadado_estimado ?? 1810016926.07).toLocaleString('pt-BR', {
               style: 'currency',
               currency: 'BRL',
             })}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1">
+          <div className="text-[10px] sm:text-[11px] text-neutral-500 mt-1">
             {(indicadores?.registros_prefeitura_portal_novo ?? 10000).toLocaleString('pt-BR')} registros contábeis auditados
           </div>
         </div>
 
-        <div className="bg-white p-4 border border-neutral-300 border-t-4 border-t-neutral-600 rounded">
-          <div className="text-[11px] font-bold uppercase text-neutral-500">
+        <div className="bg-white p-3.5 sm:p-4 border border-neutral-300 border-t-4 border-t-neutral-600 rounded shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase text-neutral-500">
             População & Renda IBGE Palmas
           </div>
-          <div className="text-xl font-bold font-mono text-neutral-950 mt-1">
+          <div className="text-lg sm:text-xl font-bold font-mono text-neutral-950 mt-1">
             {(indicadores?.indicadores_ibge?.populacao ?? 313349).toLocaleString('pt-BR')} hab.
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1">
+          <div className="text-[10px] sm:text-[11px] text-neutral-500 mt-1">
             Renda Média Domiciliar: R$ {(indicadores?.indicadores_ibge?.renda_media ?? 3250.5).toFixed(2)}
           </div>
         </div>
 
-        <div className="bg-white p-4 border border-neutral-300 border-t-4 border-t-[#7f1d1d] rounded">
-          <div className="text-[11px] font-bold uppercase text-neutral-500">
+        <div className="bg-white p-3.5 sm:p-4 border border-neutral-300 border-t-4 border-t-[#7f1d1d] rounded shadow-xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase text-neutral-500">
             Índice Fiscal Palmas 2026
           </div>
-          <div className="text-xl font-bold font-mono text-neutral-950 mt-1">
+          <div className="text-lg sm:text-xl font-bold font-mono text-neutral-950 mt-1">
             UFIP: {indicadores?.indice_2026?.ufip_palmas_2026 ?? 'R$ 4,48'}
           </div>
-          <div className="text-[11px] text-neutral-500 mt-1">
+          <div className="text-[10px] sm:text-[11px] text-neutral-500 mt-1">
             IPCA Referência: {indicadores?.indice_2026?.ipca_referencia ?? '4.62%'} a.a.
           </div>
         </div>
